@@ -1,0 +1,15 @@
+AppsTransfer build environment diagnosis 
+Generated: Mon 11/30/2026 23:41:48.22 
+ 
+C:\msys64\ucrt64\bin\python.exe
+C:\Users\yousf\AppData\Local\Programs\Python\Python312\python.exe
+C:\Users\yousf\AppData\Local\Microsoft\WindowsApps\python.exe
+First python in PATH: C:\msys64\ucrt64\bin\python.exe 
+DIAGNOSIS: this is an MSYS2 build of Python - it ships without pip by design. 
+C:\msys64\ucrt64\bin\python.exe: No module named pip
+Confirmed: "No module named pip" on C:\msys64\ucrt64\bin\python.exe 
+Found working interpreter: C:\Users\yousf\AppData\Local\Programs\Python\Python312\python.exe 
+Prepended C:\Users\yousf\AppData\Local\Programs\Python\Python312\ to PATH for this cmd window. 
+pip 26.2.1 from C:\Users\yousf\AppData\Local\Programs\Python\Python312\Lib\site-packages\pip (python 3.12)
+FIXED for this window: python now resolves to C:\Users\yousf\AppData\Local\Programs\Python\Python312\python.exe 
+Permanent user PATH updated to prefer C:\Users\yousf\AppData\Local\Programs\Python\Python312\ 

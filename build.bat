@@ -1,0 +1,40 @@
+@echo off
+setlocal EnableExtensions
+cd /d "%~dp0"
+echo ============================================
+echo Repo Migrator 2.2.0 - Windows Setup Builder
+echo ============================================
+
+python --version >nul 2>nul
+if errorlevel 1 (
+  echo ERROR: Python is not installed or not in PATH.
+  exit /b 1
+)
+
+python -m pip install --upgrade pip
+if errorlevel 1 exit /b 1
+python -m pip install -r requirements.txt pyinstaller
+if errorlevel 1 exit /b 1
+
+if exist build rmdir /s /q build
+if exist dist rmdir /s /q dist
+pyinstaller --noconfirm --clean --onefile --windowed --name RepoMigrator --add-data "ui;ui" --collect-all keyring --hidden-import keyring.backends.Windows app.py
+if errorlevel 1 exit /b 1
+
+where ISCC.exe >nul 2>nul
+if errorlevel 1 (
+  echo.
+  echo ERROR: Inno Setup compiler (ISCC.exe) was not found.
+  echo Install Inno Setup 6 from https://jrsoftware.org/isinfo.php
+  echo Then reopen this terminal and run build.bat again.
+  exit /b 2
+)
+
+if not exist installer mkdir installer
+ISCC.exe installer.iss
+if errorlevel 1 exit /b 1
+
+echo.
+echo SUCCESS: Setup installer created at:
+echo %CD%\installer\RepoMigrator-Setup-2.2.0.exe
+endlocal

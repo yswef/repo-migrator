@@ -1,0 +1,30 @@
+name: Build Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Add Inno Setup compiler to PATH
+        shell: pwsh
+        run: echo "$env:ProgramFiles(x86)\Inno Setup 6" >> $env:GITHUB_PATH
+      - name: Build EXE and Setup installer
+        shell: cmd
+        run: build.bat
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RepoMigrator-Windows-Setup
+          path: installer/RepoMigrator-Setup-2.2.0.exe
+          if-no-files-found: error

@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.bundle
+.idea/
+.vscode/
+dist/
+build/
+*.spec
+
+installer/*.exe
