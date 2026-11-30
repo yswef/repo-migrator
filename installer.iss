@@ -1,5 +1,5 @@
 #define MyAppName "Repo Migrator"
-#define MyAppVersion "2.2.0"
+#define MyAppVersion "2.4.0"
 #define MyAppPublisher "Repo Migrator"
 #define MyAppExeName "RepoMigrator.exe"
 
@@ -9,6 +9,7 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL=https://github.com/
+SetupIconFile=assets\repo-migrator.ico
 DefaultDirName={localappdata}\Programs\Repo Migrator
 DefaultGroupName=Repo Migrator
 UninstallDisplayIcon={app}\{#MyAppExeName}
@@ -50,8 +51,8 @@ Name: "desktopicon"; Description: "{cm:DesktopShortcut}"; GroupDescription: "Add
 Source: "dist\RepoMigrator.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Repo Migrator"; Filename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\Repo Migrator"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{group}\Repo Migrator"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"
+Name: "{autodesktop}\Repo Migrator"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram}"; Flags: postinstall nowait skipifsilent

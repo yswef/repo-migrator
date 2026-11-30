@@ -178,6 +178,76 @@ class Api:
         except GitError as exc:
             return {"ok": False, "error": mask(str(exc)), "code": exc.code}
 
+    def repository_quality(self, source, token="", owner="", repo="", path=""):
+        """Run the repository quality checklist for one selected local or GitHub repository."""
+        try:
+            token = (token or self._token).strip()
+            return {"ok": True, **rm.quality_scan(source, token, owner, repo, path)}
+        except GitError as exc:
+            return {"ok": False, "error": mask(str(exc)), "code": exc.code}
+        except Exception as exc:  # noqa
+            return {"ok": False, "error": mask(str(exc)), "code": "unexpected"}
+
+    def add_repository_tags(self, source, tags_text, token="", owner="", repo="", path=""):
+        """Create tags from pasted text or imported text-file contents."""
+        try:
+            token = (token or self._token).strip()
+            result = rm.add_repository_tags(source, tags_text, token, owner, repo, path)
+            if result.get("failed"):
+                return {"ok": False, "error": "Some tags could not be added.", **result}
+            return {"ok": True, **result}
+        except GitError as exc:
+            return {"ok": False, "error": mask(str(exc)), "code": exc.code}
+        except Exception as exc:  # noqa
+            return {"ok": False, "error": mask(str(exc)), "code": "unexpected"}
+
+    def add_repository_topics(self, source, topics_text, token="", owner="", repo=""):
+        """Append validated GitHub repository topics from pasted text or an imported text file."""
+        try:
+            token = (token or self._token).strip()
+            return {"ok": True, **rm.add_repository_topics(source, topics_text, token, owner, repo)}
+        except GitError as exc:
+            return {"ok": False, "error": mask(str(exc)), "code": exc.code}
+        except Exception as exc:  # noqa
+            return {"ok": False, "error": mask(str(exc)), "code": "unexpected"}
+
+    def preview_local_merge(self, paths, destination, name="", email="", skip_generated=True):
+        try:
+            return {"ok": True, **rm.preview_local_merge(paths, destination, name, email, skip_generated)}
+        except GitError as exc:
+            return {"ok": False, "error": mask(str(exc)), "code": exc.code}
+        except Exception as exc:  # noqa
+            return {"ok": False, "error": mask(str(exc)), "code": "unexpected"}
+
+    def merge_local_repositories(self, paths, destination, name="", email="", skip_generated=True,
+                                 reviewed=False):
+        try:
+            if reviewed is not True:
+                raise GitError("Review the merge preview and confirm it before building", "confirmation")
+            return {"ok": True, **rm.merge_local_repositories(paths, destination, name, email, skip_generated)}
+        except GitError as exc:
+            return {"ok": False, "error": mask(str(exc)), "code": exc.code}
+        except Exception as exc:  # noqa
+            return {"ok": False, "error": mask(str(exc)), "code": "unexpected"}
+
+    def preview_repository_cleanup(self, full_names, action, token=""):
+        try:
+            token = (token or self._token).strip()
+            return {"ok": True, **rm.preview_github_cleanup(token, full_names, action)}
+        except GitError as exc:
+            return {"ok": False, "error": mask(str(exc)), "code": exc.code}
+        except Exception as exc:  # noqa
+            return {"ok": False, "error": mask(str(exc)), "code": "unexpected"}
+
+    def apply_repository_cleanup(self, full_names, action, reviewed=False, confirmation="", token=""):
+        try:
+            token = (token or self._token).strip()
+            return {"ok": True, **rm.apply_github_cleanup(token, full_names, action, reviewed, confirmation)}
+        except GitError as exc:
+            return {"ok": False, "error": mask(str(exc)), "code": exc.code}
+        except Exception as exc:  # noqa
+            return {"ok": False, "error": mask(str(exc)), "code": "unexpected"}
+
     def local_commit_diff(self, path, sha, parent=None):
         try:
             return {"ok": True, **rm.commit_diff(path, sha, parent)}
