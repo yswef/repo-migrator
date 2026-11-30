@@ -26,5 +26,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: RepoMigrator-Windows-Setup
-          path: installer/RepoMigrator-Setup-2.2.0.exe
+          path: installer/RepoMigrator-Setup-2.4.0.exe
           if-no-files-found: error

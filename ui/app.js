@@ -4,7 +4,15 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
 const api = () => window.pywebview.api;
 const state = { init: null, scan: null, selected: new Set(), primary: "", srcType: "local", hist: "linear",
-                gh: null, running: false, lastResult: null };
+                gh: null, running: false, lastResult: null, githubLogin: "" };
+let managerRepos = [];
+let selectedMergePaths = new Set();
+let selectedCleanupNames = new Set();
+let lastMergePreview = null;
+let lastCleanupPlan = null;
+let activeManagedRepo = null;
+let activeManagedDetails = null;
+let activeQuality = null;
 
 function T() { return I18N[LANG]; }
 function t(key, p) {
@@ -46,6 +54,8 @@ function applyLang() {
   document.documentElement.lang = LANG;
   document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
   $$("[data-i18n]").forEach((el) => (el.textContent = t(el.dataset.i18n)));
+  $$("[data-i18n-placeholder]").forEach((el) => (el.placeholder = t(el.dataset.i18nPlaceholder)));
+  $$("[data-i18n-aria-label]").forEach((el) => el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel)));
   $("#langBtn").textContent = LANG === "ar" ? "EN" : "عربي";
   $("#srcLabel").textContent = t(state.srcType === "local" ? "src_path" : "src_url");
   $("#lkManual").innerHTML = T().lk_manual_list.map((x) => "<li>" + esc(x) + "</li>").join("");
@@ -53,6 +63,19 @@ function applyLang() {
   if (state.scan) renderScan();
   if (state.gh) renderGh(state.gh, $("#ghOut"));
   if (state.lastResult) renderResult(state.lastResult);
+  updateDashboardStats(); renderRepoList();
+  if (lastMergePreview) renderMergePreview(lastMergePreview);
+  if (lastCleanupPlan) renderCleanupPreview(lastCleanupPlan);
+  if (activeManagedRepo && activeManagedDetails && activeManagedDetails.ok) {
+    const tagText = $("#repoTagInput") ? $("#repoTagInput").value : "";
+    const tagMode = $("#repoTagKind") ? $("#repoTagKind").value : "git";
+    const tagFeedback = $("#tagFeedback") ? $("#tagFeedback").innerHTML : "";
+    renderRepoDetails(activeManagedDetails, activeManagedRepo.source, activeManagedRepo);
+    if ($("#repoTagInput")) $("#repoTagInput").value = tagText;
+    if ($("#repoTagKind")) { $("#repoTagKind").value = tagMode; updateTagMode(); }
+    if ($("#tagFeedback")) $("#tagFeedback").innerHTML = tagFeedback;
+    if (activeQuality) renderQualityReport(activeQuality);
+  }
   refreshOptions(); addTips();
 }
 $("#langBtn").onclick = () => { LANG = LANG === "ar" ? "en" : "ar"; try { localStorage.setItem("lang", LANG); } catch (e) {} applyLang(); };
@@ -449,6 +472,7 @@ $("#loginBtn").onclick = async () => {
   btn.disabled = false; btn.textContent = t("login_submit");
   if (!result || !result.ok) { $("#loginStatus").textContent = result && result.error ? result.error : "Authentication failed."; $("#loginStatus").classList.remove("hide"); return; }
   $("#loginStatus").classList.add("hide"); unlockApp(result.user); toast(t("token_ok", {login:result.user.login}));
+  await loadRepositories();
 };
 $("#loginToken").addEventListener("keydown", e => { if (e.key === "Enter") $("#loginBtn").click(); });
 $("#toggleLoginToken").onclick = () => { const el=$("#loginToken"); const show=el.type === "password"; el.type=show?"text":"password"; $("#toggleLoginToken").textContent=show?(LANG==="ar"?"إخفاء":"Hide"):(LANG==="ar"?"إظهار":"Show"); };
@@ -461,64 +485,586 @@ window.addEventListener("pywebviewready", async () => {
   $("#gitChip").textContent = init.git || "git: not found";
   if (!init.git) $("#gitChip").style.color = "#f87171";
   $("#paths").value = init.ai_files.join("\n");
-  if (init.identity.name) $("#name").value = init.identity.name;
-  if (init.identity.email) $("#email").value = init.identity.email;
+  if (init.identity.name) { $("#name").value = init.identity.name; $("#mergeName").value = init.identity.name; }
+  if (init.identity.email) { $("#email").value = init.identity.email; $("#mergeEmail").value = init.identity.email; }
   loadSettings(init.settings);
   if (init.settings && init.settings.lang && !localStorage.getItem("lang")) LANG = init.settings.lang;
   applyLang();
   if (init.authenticated && init.auth_user) unlockApp(init.auth_user);
   else showLogin(init.auth_error || (LANG === "ar" ? "سجّل الدخول باستخدام GitHub للمتابعة." : "Sign in with GitHub to continue."));
-  if (init.authenticated) loadHistory();
+  if (init.authenticated) { loadHistory(); await loadRepositories(); }
 });
 applyLang();
 
 /* ------------------------------------------------------------------ repository manager */
-let managerRepos = [];
+function repoTagNames(repo) {
+  return (repo && repo.tags || []).map((tag) => typeof tag === "string" ? tag : tag.name).filter(Boolean);
+}
+function tagMarkup(tags) {
+  const names = (tags || []).map((tag) => typeof tag === "string" ? tag : tag.name).filter(Boolean);
+  return names.length ? names.map((name) => '<span class="badge b-ok">' + esc(name) + '</span>').join("") :
+    '<span class="mute small">' + esc(t("manager_no_tags")) + "</span>";
+}
+function topicMarkup(topics) {
+  return topics && topics.length ? topics.map((name) => '<span class="badge b-info">' + esc(name) + '</span>').join("") :
+    '<span class="mute small">' + esc(t("manager_no_topics")) + "</span>";
+}
 function repoCard(r, index) {
-  const tags = (r.tags || []).map(x => typeof x === "string" ? x : x.name);
+  const tags = repoTagNames(r);
+  const topics = r.topics || [];
   const title = r.full_name || r.name || r.path;
-  const metrics = r.source === "github"
-    ? `<span class="badge">★ ${r.stars || 0}</span><span class="badge">⑂ ${r.forks || 0}</span><span class="badge">${r.private ? "Private" : "Public"}</span><span class="badge">${r.tag_count || 0} tags</span>`
-    : `<span class="badge">${r.commit_count || 0} commits</span><span class="badge">${r.branches || 0} branches</span><span class="badge">${r.tag_count || 0} tags</span>`;
-  return `<article class="repo-card"><h3>${esc(title)}</h3><p>${esc(r.description || r.path || "No description")}</p><div class="repo-meta">${metrics}</div><div class="repo-meta">${tags.slice(0,6).map(x=>`<span class="badge b-ok">${esc(x)}</span>`).join("")}</div>${(r.recommendations||[]).length?`<p><b>Improve:</b> ${esc(r.recommendations[0])}</p>`:'<p class="mute">No initial improvement notes.</p>'}<button class="g sm" data-repo-open="${index}">Open repository</button></article>`;
+  const isGithub = r.source === "github";
+  const sourceChip = '<span class="repo-source ' + (isGithub ? "remote" : "local") + '">' +
+    (isGithub ? "GitHub" : esc(t("manager_filter_local"))) + '</span>';
+  const metrics = isGithub
+    ? '<span class="badge">★ ' + (r.stars || 0) + " " + esc(t("manager_stars")) + '</span>' +
+      '<span class="badge">⑂ ' + (r.forks || 0) + " " + esc(t("manager_forks")) + '</span>' +
+      '<span class="badge">' + esc(r.private ? t("manager_private") : t("manager_public")) + '</span>' +
+      (r.archived ? '<span class="badge b-medium">' + esc(t("manager_archived")) + '</span>' : '') +
+      '<span class="badge">' + (r.tag_count == null ? "—" : r.tag_count) + " " + esc(t("manager_tags")) + '</span>'
+    : '<span class="badge">' + (r.commit_count || 0) + " " + esc(t("manager_commits")) + '</span>' +
+      '<span class="badge">' + (r.branches || 0) + " " + esc(t("manager_branches")) + '</span>' +
+      '<span class="badge">' + (r.tag_count || 0) + " " + esc(t("manager_tags")) + '</span>';
+  const description = r.description || (isGithub ? t("manager_no_description") : r.path || t("manager_no_description"));
+  const recommendation = (r.recommendations || [])[0];
+  const ownerName = r.owner || String(r.full_name || "").split("/")[0];
+  const cleanupAllowed = isGithub && state.githubLogin && ownerName.toLowerCase() === state.githubLogin.toLowerCase() && r.permissions_admin !== false;
+  const selector = isGithub
+    ? (cleanupAllowed ? '<label class="repo-select"><input type="checkbox" data-clean-select="' + index + '" ' + (selectedCleanupNames.has(r.full_name) ? "checked" : "") + '><span>' + esc(t("cleanup_select_repo")) + '</span></label>' : '<span class="repo-select repo-select-muted">' + esc(t("cleanup_owned_only")) + '</span>')
+    : '<label class="repo-select"><input type="checkbox" data-merge-select="' + index + '" ' + (selectedMergePaths.has(r.path) ? "checked" : "") + '><span>' + esc(t("merge_select_repo")) + '</span></label>';
+  const topicMarkupHtml = topics.slice(0, 3).map((name) => '<span class="badge b-info">' + esc(name) + '</span>').join("");
+  const tagMarkupHtml = tags.slice(0, 3).map((name) => '<span class="badge b-ok">' + esc(name) + '</span>').join("");
+  const urlButton = isGithub && r.url ? '<button class="g sm" data-repo-url="' + index + '">' + esc(t("manager_view_github")) + '</button>' : "";
+  return '<article class="repo-card"><div class="repo-card-top">' + sourceChip + selector + '</div>' +
+    '<h3>' + esc(title) + '</h3><p class="repo-description">' + esc(description) + '</p>' +
+    '<div class="repo-meta">' + metrics + '</div>' +
+    ((tagMarkupHtml || topicMarkupHtml) ? '<div class="repo-meta repo-tags">' + tagMarkupHtml + topicMarkupHtml + '</div>' : '') +
+    (recommendation ? '<p class="repo-recommendation"><b>' + esc(t("manager_improvement")) + ':</b> ' + esc(recommendation) + '</p>' : "") +
+    '<div class="repo-actions"><button class="g sm" data-repo-open="' + index + '">' + esc(t("manager_open")) + '</button>' +
+    '<button class="g sm" data-repo-quality="' + index + '">' + esc(t("manager_quality_quick")) + '</button>' + urlButton + '</div></article>';
+}
+function visibleRepoRows() {
+  const query = $("#repoSearch") ? $("#repoSearch").value.trim().toLocaleLowerCase() : "";
+  const source = $("#repoSourceFilter") ? $("#repoSourceFilter").value : "all";
+  const sort = $("#repoSort") ? $("#repoSort").value : "updated";
+  const rows = managerRepos.map((repo, index) => ({ repo, index })).filter(({ repo }) => {
+    if (source !== "all" && repo.source !== source) return false;
+    const haystack = [repo.full_name, repo.name, repo.description, repo.path, repo.language].join(" ").toLocaleLowerCase();
+    return !query || haystack.includes(query);
+  });
+  rows.sort((a, b) => {
+    if (sort === "stars") return Number(b.repo.stars || 0) - Number(a.repo.stars || 0);
+    if (sort === "name") return String(a.repo.full_name || a.repo.name || a.repo.path).localeCompare(
+      String(b.repo.full_name || b.repo.name || b.repo.path), LANG === "ar" ? "ar" : "en");
+    const dateOf = (r) => Date.parse(r.updated_at || (r.last_commit && r.last_commit.date) || "") || 0;
+    return dateOf(b.repo) - dateOf(a.repo);
+  });
+  return rows;
+}
+function updateDashboardStats() {
+  const remote = managerRepos.filter((repo) => repo.source === "github");
+  const local = managerRepos.filter((repo) => repo.source === "local");
+  const privateCount = remote.filter((repo) => repo.private).length;
+  const el = $("#dashboardStats");
+  if (!el) return;
+  el.innerHTML = [
+    [managerRepos.length, "dashboard_total", "stat-purple"],
+    [remote.length, "dashboard_remote", "stat-blue"],
+    [local.length, "dashboard_local", "stat-green"],
+    [privateCount, "dashboard_private", "stat-amber"],
+  ].map(([value, label, tone]) => '<div class="dashboard-stat ' + tone + '"><span class="stat-mark"></span><div><b>' +
+    esc(value) + '</b><small>' + esc(t(label)) + '</small></div></div>').join("");
+}
+function updateSelectionCounts() {
+  const mergeCount = managerRepos.filter((repo) => repo.source === "local" && selectedMergePaths.has(repo.path)).length;
+  const cleanupCount = managerRepos.filter((repo) => repo.source === "github" && selectedCleanupNames.has(repo.full_name)).length;
+  $("#mergeSelectionCount").textContent = mergeCount ? t("merge_selected", { n: mergeCount }) : t("merge_select_hint");
+  $("#cleanupSelectionCount").textContent = cleanupCount ? t("cleanup_selected", { n: cleanupCount }) : t("cleanup_select_hint");
 }
 function renderRepoList() {
-  const el=$("#repoList"); $("#repoCount").textContent=managerRepos.length;
-  el.innerHTML=managerRepos.length ? managerRepos.map(repoCard).join("") : '<span class="mute">No repositories loaded.</span>';
-  $$('[data-repo-open]').forEach(b=>b.onclick=()=>openManagedRepo(managerRepos[Number(b.dataset.repoOpen)]));
+  const el = $("#repoList");
+  if (!el) return;
+  const visible = visibleRepoRows();
+  $("#repoCount").textContent = managerRepos.length ? (visible.length + " / " + managerRepos.length) : "0";
+  if (!managerRepos.length) {
+    el.innerHTML = '<div class="empty-state"><span class="empty-mark">⌂</span><b>' + esc(t("manager_no_repos")) + '</b><span>' + esc(t("manager_empty_hint")) + '</span></div>';
+  } else if (!visible.length) {
+    el.innerHTML = '<div class="empty-state"><b>' + esc(t("manager_no_matches")) + '</b></div>';
+  } else {
+    el.innerHTML = visible.map(({ repo, index }) => repoCard(repo, index)).join("");
+  }
+  $$("#repoList [data-repo-open]").forEach((button) => {
+    button.onclick = () => openManagedRepo(managerRepos[Number(button.dataset.repoOpen)]);
+  });
+  $$("#repoList [data-repo-quality]").forEach((button) => {
+    button.onclick = () => openManagedRepo(managerRepos[Number(button.dataset.repoQuality)], true);
+  });
+  $$("#repoList [data-repo-url]").forEach((button) => {
+    button.onclick = () => api().open_url(managerRepos[Number(button.dataset.repoUrl)].url);
+  });
+  $$("#repoList [data-merge-select]").forEach((checkbox) => {
+    checkbox.onchange = () => {
+      const repo = managerRepos[Number(checkbox.dataset.mergeSelect)];
+      if (checkbox.checked) selectedMergePaths.add(repo.path); else selectedMergePaths.delete(repo.path);
+      lastMergePreview = null; $("#mergeFeedback").innerHTML = ""; updateSelectionCounts();
+    };
+  });
+  $$("#repoList [data-clean-select]").forEach((checkbox) => {
+    checkbox.onchange = () => {
+      const repo = managerRepos[Number(checkbox.dataset.cleanSelect)];
+      if (checkbox.checked) selectedCleanupNames.add(repo.full_name); else selectedCleanupNames.delete(repo.full_name);
+      lastCleanupPlan = null; $("#cleanupPreview").innerHTML = ""; updateSelectionCounts();
+    };
+  });
+  updateSelectionCounts();
+}
+function statMarkup(value, label) {
+  return '<div class="stat"><b>' + esc(value == null ? 0 : value) + '</b><span>' + esc(label) + '</span></div>';
 }
 function renderRepoDetails(d, source, repo) {
-  if (!d.ok) { $("#repoDetails").innerHTML=`<div class="error">${esc(d.error)}</div>`; return; }
-  let tags = d.tags || [];
-  let releases = d.releases || [];
-  let commits = d.commits || [];
-  let recs = d.recommendations || [];
-  if(source === "github") {
-    const r=d.repo||{};
-    recs=[];
-    if(!r.description) recs.push("Add a concise repository description.");
-    if(!r.topics || !r.topics.length) recs.push("Add relevant repository topics.");
-    if(!r.license) recs.push("Add an appropriate LICENSE file if the project is public.");
-    if(!tags.length) recs.push("Create a version tag such as v1.0.0 when a stable release is ready.");
-    $("#repoDetails").innerHTML=`<div class="card"><h2>${esc(r.full_name || repo.name)} — Overview</h2><div class="stats"><div class="stat"><b>${r.stargazers_count||0}</b><span>Stars</span></div><div class="stat"><b>${r.forks_count||0}</b><span>Forks</span></div><div class="stat"><b>${(d.branches||[]).length}</b><span>Branches</span></div><div class="stat"><b>${tags.length}</b><span>Tags</span></div><div class="stat"><b>${releases.length}</b><span>Releases</span></div></div><h3>Tags</h3><div class="repo-meta">${tags.map(t=>`<span class="badge b-ok">${esc(t.name)}</span>`).join("")||"No tags"}</div><h3>Releases</h3><ul>${releases.map(x=>`<li><a href="${esc(x.url)}" target="_blank">${esc(x.name)} (${esc(x.tag)})</a></li>`).join("")||"<li>No releases</li>"}</ul><h3>Branches</h3><div class="repo-meta">${(d.branches||[]).map(x=>`<span class="badge">${esc(x.name)}</span>`).join("")}</div><h3>Latest commits</h3>${commits.slice(0,20).map(c=>`<div class="commit-row"><code>${esc((c.sha||"").slice(0,8))}</code><span>${esc(c.message)}</span><span class="mute small">${esc(c.date||"")}</span></div>`).join("")}</div><div class="card"><h2>Improvement plan</h2>${recs.length?`<ul>${recs.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"<span class='okbox'>No obvious metadata gaps detected.</span>"}</div>`;
+  if (!d.ok) {
+    activeManagedDetails = d;
+    $("#repoDetails").innerHTML = '<div class="error">' + esc(d.error) + '</div>';
+    return;
+  }
+  activeManagedDetails = d;
+  const tags = d.tags || [];
+  const releases = d.releases || [];
+  const commits = d.commits || [];
+  let overview = "";
+  let improvement = (d.recommendations || []).slice();
+
+  if (source === "github") {
+    const info = d.repo || {};
+    if (!info.description) improvement.push("Add a concise repository description.");
+    if (!info.homepage) improvement.push("Add a project homepage when one exists.");
+    if (!info.topics || !info.topics.length) improvement.push("Add relevant repository topics.");
+    if (!info.license) improvement.push("Add an appropriate LICENSE file if the project is public.");
+    if (!tags.length) improvement.push("Create a version tag such as v1.0.0 when a stable release is ready.");
+    const releaseRows = releases.map((release) => {
+      const label = (release.name || release.tag || "") + (release.tag ? " (" + release.tag + ")" : "");
+      const url = String(release.url || "");
+      return '<li>' + (/^https:\/\//i.test(url) ? '<a href="' + esc(url) + '" target="_blank" rel="noreferrer">' + esc(label) + '</a>' : esc(label)) + '</li>';
+    }).join("") || '<li>' + esc(t("manager_no_releases")) + '</li>';
+    overview = '<div class="card"><h2>' + esc(info.full_name || repo.name) + ' — ' + esc(t("manager_overview")) + '</h2>' +
+      '<div class="stats">' + statMarkup(info.stargazers_count || 0, t("manager_stars")) +
+      statMarkup(info.forks_count || 0, t("manager_forks")) + statMarkup((d.branches || []).length, t("manager_branches")) +
+      statMarkup(tags.length, t("manager_tags")) + statMarkup(releases.length, t("manager_releases")) + '</div>' +
+      '<h3>' + esc(t("manager_tags")) + '</h3><div class="repo-meta" id="managedTagList">' + tagMarkup(tags) + '</div>' +
+      '<h3>' + esc(t("manager_topics")) + '</h3><div class="repo-meta" id="managedTopicList">' + topicMarkup(info.topics || []) + '</div>' +
+      '<h3>' + esc(t("manager_releases")) + '</h3><ul>' + releaseRows + '</ul>' +
+      '<h3>' + esc(t("manager_branches")) + '</h3><div class="repo-meta">' +
+      (d.branches || []).map((branch) => '<span class="badge">' + esc(branch.name) + '</span>').join("") + '</div>' +
+      '<h3>' + esc(t("manager_latest_commits")) + '</h3>' +
+      commits.slice(0, 20).map((commit) => '<div class="commit-row"><code>' + esc((commit.sha || "").slice(0, 8)) + '</code>' +
+        '<span class="grow">' + esc(commit.message || "") + '</span><span class="mute small">' + esc(commit.date || "") + '</span></div>').join("") +
+      '</div>';
   } else {
-    $("#repoDetails").innerHTML=`<div class="card"><h2>${esc(d.name)} — Local Git history</h2><div class="stats"><div class="stat"><b>${d.commit_count||0}</b><span>Commits</span></div><div class="stat"><b>${d.branches||0}</b><span>Branches</span></div><div class="stat"><b>${tags.length}</b><span>Tags</span></div></div><h3>Tags</h3><div class="repo-meta">${tags.map(t=>`<span class="badge b-ok">${esc(t)}</span>`).join("")||"No tags"}</div><h3>Commit history</h3>${commits.slice(0,100).map(c=>`<div class="commit-row"><code>${esc(c.sha.slice(0,8))}</code><span class="grow">${esc(c.message)}</span><span class="mute small">${esc(c.commit_date)}</span><button class="g sm" data-show-diff="${esc(c.sha)}">Diff</button></div>`).join("")}</div><div class="card"><h2>Improvement plan</h2><ul>${recs.map(x=>`<li>${esc(x)}</li>`).join("")||"<li>No obvious gaps detected.</li>"}</ul></div>`;
-    $$('[data-show-diff]').forEach(b=>b.onclick=async()=>{const out=await api().local_commit_diff(d.path,b.dataset.showDiff);if(!out.ok){toast(out.error);return;}const w=window.open("","_blank","width=1100,height=750");if(w){w.document.write(`<pre style="white-space:pre-wrap;font:12px Consolas;background:#0b1020;color:#e6ebf7;padding:18px">${esc(out.diff)}</pre>`);w.document.close();}});
+    overview = '<div class="card"><h2>' + esc(d.name) + ' — ' + esc(t("manager_local_history")) + '</h2>' +
+      '<div class="stats">' + statMarkup(d.commit_count || 0, t("manager_commits")) +
+      statMarkup(d.branches || 0, t("manager_branches")) + statMarkup(tags.length, t("manager_tags")) + '</div>' +
+      '<h3>' + esc(t("manager_tags")) + '</h3><div class="repo-meta" id="managedTagList">' + tagMarkup(tags) + '</div>' +
+      '<h3>' + esc(t("manager_latest_commits")) + '</h3>' +
+      commits.slice(0, 100).map((commit) => '<div class="commit-row"><code>' + esc((commit.sha || "").slice(0, 8)) + '</code>' +
+        '<span class="grow">' + esc(commit.message || "") + '</span><span class="mute small">' + esc(commit.commit_date || "") + '</span>' +
+        '<button class="g sm" data-show-diff="' + esc(commit.sha || "") + '">Diff</button></div>').join("") + '</div>';
+  }
+  const improvementPanel = '<div class="card"><h2>' + esc(t("manager_improvement")) + '</h2>' +
+    (improvement.length ? '<ul>' + improvement.map((item) => '<li>' + esc(item) + '</li>').join("") + '</ul>' :
+      '<div class="okbox">' + esc(t("manager_no_gaps")) + '</div>') + '</div>';
+  const qualityPanel = '<div class="card"><div class="row"><h2 class="grow">' + esc(t("quality_title")) + '</h2>' +
+    '<button class="b" id="qualityScanBtn">' + esc(t("quality_scan")) + '</button></div>' +
+    '<div id="qualityResult"><div class="mute small">' + esc(t("quality_no_result")) + '</div></div></div>';
+  const topicOption = source === "github" ? '<option value="topic">' + esc(t("tags_kind_topic")) + '</option>' : "";
+  const tagPanel = '<div class="card tag-editor"><h2>' + esc(t("tags_title")) + '</h2>' +
+    '<p class="mute small">' + esc(t("tags_note")) + '</p>' +
+    '<label class="f" for="repoTagKind">' + esc(t("tags_kind")) + '</label>' +
+    '<select id="repoTagKind"><option value="git">' + esc(t("tags_kind_git")) + '</option>' + topicOption + '</select>' +
+    '<p class="mute small tag-note" id="repoTagNote"></p>' +
+    '<textarea id="repoTagInput" spellcheck="false" placeholder="' + esc(t("tags_placeholder")) + '"></textarea>' +
+    '<div class="row" style="margin-top:9px;flex-wrap:wrap"><input id="repoTagFile" class="tag-file" type="file" accept=".txt,text/plain">' +
+    '<button class="g" id="importRepoTags">' + esc(t("tags_import")) + '</button>' +
+    '<button class="b" id="addRepoTags">' + esc(t("tags_add")) + '</button></div>' +
+    '<div id="tagFeedback" class="tag-feedback"></div></div>';
+
+  $("#repoDetails").innerHTML = qualityPanel + overview + improvementPanel + tagPanel;
+  if (activeQuality && activeQuality.name === (d.repo && d.repo.full_name || d.name)) renderQualityReport(activeQuality);
+  $("#qualityScanBtn").onclick = runManagedQuality;
+  $("#importRepoTags").onclick = () => $("#repoTagFile").click();
+  $("#repoTagFile").onchange = async (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    try {
+      const value = typeof file.text === "function" ? await file.text() : await readTextFile(file);
+      $("#repoTagInput").value = value;
+      toast(t("tags_file_loaded"));
+    } catch (_error) {
+      toast(t("tags_file_error"));
+    } finally {
+      event.target.value = "";
+    }
+  };
+  $("#repoTagKind").onchange = updateTagMode;
+  updateTagMode();
+  $("#addRepoTags").onclick = addManagedTags;
+  $$("#repoDetails [data-show-diff]").forEach((button) => {
+    button.onclick = async () => {
+      const result = await api().local_commit_diff(d.path, button.dataset.showDiff);
+      if (!result.ok) { toast(result.error); return; }
+      const view = window.open("", "_blank", "width=1100,height=750");
+      if (view) {
+        view.document.write('<pre style="white-space:pre-wrap;font:12px Consolas;background:#0b1020;color:#e6ebf7;padding:18px">' + esc(result.diff) + '</pre>');
+        view.document.close();
+      }
+    };
+  });
+}
+function readTextFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error || new Error("File read failed"));
+    reader.readAsText(file);
+  });
+}
+function updateTagMode() {
+  const mode = $("#repoTagKind") ? $("#repoTagKind").value : "git";
+  const note = $("#repoTagNote");
+  const button = $("#addRepoTags");
+  if (note) note.textContent = t(mode === "topic" ? "tags_topic_note" : "tags_git_note");
+  if (button) button.textContent = t(mode === "topic" ? "tags_topic_add" : "tags_add");
+  if ($("#repoTagInput")) $("#repoTagInput").placeholder = t(mode === "topic" ? "topics_placeholder" : "tags_placeholder");
+}
+function renderQualityReport(report) {
+  const output = $("#qualityResult");
+  if (!output || !report) return;
+  const counts = report.summary || {};
+  const score = Number(report.score || 0);
+  const color = score >= 80 ? "var(--ok)" : score >= 50 ? "var(--warn)" : "var(--bad)";
+  const summary = '<div class="quality-summary"><div class="quality-score" style="border-color:' + color + '"><strong>' +
+    esc(score) + '</strong><span>/ 100</span></div><div><b>' + esc(t("quality_score")) + '</b><p class="mute small">' +
+    esc(t("quality_pass", { n: counts.pass || 0 })) + ' · ' + esc(t("quality_coverage", { n: report.coverage || 0 })) + '</p></div></div>';
+  const style = { pass: "b-ok", warning: "b-medium", fail: "b-high", unknown: "b-info", info: "b-info" };
+  const rows = (report.checks || []).map((check) => {
+    const details = [check.detail, check.points == null ? "" : check.points + "/" + check.weight].filter(Boolean).join(" · ");
+    const adviceMap = T().quality_advice || I18N.en.quality_advice;
+    const advice = ["fail", "warning"].includes(check.status) ? adviceMap[check.key] || "" : "";
+    return '<div class="quality-row"><span class="badge ' + (style[check.status] || "b-info") + '">' +
+      esc(t("quality_status_" + check.status)) + '</span><b>' + esc(t("quality_" + check.key)) + '</b>' +
+      (details ? '<small>' + esc(details) + '</small>' : '') +
+      (advice ? '<small class="quality-advice">' + esc(advice) + '</small>' : '') + '</div>';
+  }).join("");
+  output.innerHTML = summary + '<div class="quality-list">' + rows + '</div>';
+}
+async function runManagedQuality() {
+  if (!activeManagedRepo) return;
+  const target = activeManagedRepo;
+  const button = $("#qualityScanBtn");
+  if (button) { button.disabled = true; button.textContent = t("quality_scanning"); }
+  $("#qualityResult").innerHTML = '<div class="mute small">' + esc(t("quality_scanning")) + '</div>';
+  try {
+    const fullName = target.full_name || "";
+    const parts = fullName.split("/");
+    const result = await api().repository_quality(target.source, $("#token").value.trim(),
+      parts[0] || "", parts[1] || "", target.path || "");
+    if (activeManagedRepo !== target) return;
+    if (!result || !result.ok) {
+      activeQuality = null;
+      $("#qualityResult").innerHTML = '<div class="error">' + esc(result && result.error || "Quality scan failed") + '</div>';
+      return;
+    }
+    activeQuality = result;
+    renderQualityReport(result);
+  } catch (error) {
+    if (activeManagedRepo === target) $("#qualityResult").innerHTML = '<div class="error">' + esc(error.message || error) + '</div>';
+  } finally {
+    if (activeManagedRepo === target && $("#qualityScanBtn")) {
+      $("#qualityScanBtn").disabled = false;
+      $("#qualityScanBtn").textContent = t("quality_scan");
+    }
   }
 }
-async function openManagedRepo(r) {
-  $("#repoDetails").innerHTML='<div class="card">Loading repository details…</div>';
-  const d = r.source === "github" ? await api().repository_details("github",$("#token").value.trim(),r.full_name.split("/")[0],r.full_name.split("/")[1],"") : await api().repository_details("local","","","",r.path);
-  renderRepoDetails(d,r.source,r);
+async function addManagedTags() {
+  if (!activeManagedRepo) return;
+  const target = activeManagedRepo;
+  const text = $("#repoTagInput").value;
+  const mode = $("#repoTagKind").value;
+  if (!text.trim()) { toast(t("tags_placeholder")); return; }
+  const button = $("#addRepoTags");
+  button.disabled = true;
+  $("#tagFeedback").innerHTML = '<div class="mute small">…</div>';
+  try {
+    const parts = (target.full_name || "").split("/");
+    const result = mode === "topic"
+      ? await api().add_repository_topics(target.source, text, $("#token").value.trim(), parts[0] || "", parts[1] || "")
+      : await api().add_repository_tags(target.source, text, $("#token").value.trim(), parts[0] || "", parts[1] || "", target.path || "");
+    if (activeManagedRepo !== target) return;
+    const added = result && (mode === "topic" ? result.added : result.created) || [];
+    const existing = result && result.existing || [];
+    if (added.length) {
+      if (mode === "topic") {
+        target.topics = result.topics || Array.from(new Set((target.topics || []).concat(added)));
+        if (activeManagedDetails && activeManagedDetails.repo) activeManagedDetails.repo.topics = target.topics;
+        if ($("#managedTopicList")) $("#managedTopicList").innerHTML = topicMarkup(target.topics);
+      } else {
+        const names = repoTagNames(target);
+        target.tags = Array.from(new Set(names.concat(added)));
+        target.tag_count = target.tags.length;
+        if (activeManagedDetails && Array.isArray(activeManagedDetails.tags)) {
+          const detailNames = repoTagNames({ tags: activeManagedDetails.tags });
+          const merged = Array.from(new Set(detailNames.concat(added)));
+          activeManagedDetails.tags = target.source === "github" ? merged.map((name) => ({ name, sha: result.sha || "" })) : merged;
+        }
+        if ($("#managedTagList")) $("#managedTagList").innerHTML = tagMarkup(activeManagedDetails.tags);
+      }
+      renderRepoList();
+      activeQuality = null;
+      $("#qualityResult").innerHTML = '<div class="mute small">' + esc(t("quality_no_result")) + '</div>';
+    }
+    if (result && result.ok && (added.length || existing.length)) $("#repoTagInput").value = "";
+    const messages = [];
+    if (added.length) messages.push(t(mode === "topic" ? "topics_added" : "tags_created", { n: added.length }));
+    if (existing.length) messages.push(t(mode === "topic" ? "topics_existing" : "tags_existing", { n: existing.length }));
+    if (result && result.target) messages.push(t("tags_target", { target: result.target }));
+    const failures = result && result.failed || [];
+    if (failures.length) messages.push(t("tags_partial_error") + "\n" + failures.map((item) => item.name + ": " + item.error).join("\n"));
+    if (result && result.error && !failures.length) messages.push(result.error);
+    const success = Boolean(result && result.ok);
+    $("#tagFeedback").innerHTML = '<div class="' + (success ? "okbox" : "error") + '">' + esc(messages.join("\n") || result && result.error || "") + '</div>';
+  } catch (error) {
+    if (activeManagedRepo === target) $("#tagFeedback").innerHTML = '<div class="error">' + esc(error.message || error) + '</div>';
+  } finally {
+    if (activeManagedRepo === target && $("#addRepoTags")) $("#addRepoTags").disabled = false;
+  }
 }
-$("#browseLocalRepo").onclick=async()=>{const p=await api().browse();if(p)$("#localRepoPath").value=p;};
-$("#loadRepos").onclick=async()=>{
-  const btn=$("#loadRepos");btn.disabled=true;$("#managerError").classList.add("hide");
-  const path=$("#localRepoPath").value.trim();
-  const res=await api().list_repositories($("#token").value.trim(),path?[path]:[]);
-  btn.disabled=false;
-  if(!res.ok){$("#managerError").textContent=res.error;$("#managerError").classList.remove("hide");return;}
-  managerRepos=[...(res.github||[]),...(res.local||[])];renderRepoList();
-  if(res.errors&&res.errors.length)toast(res.errors.map(x=>x.path+": "+x.error).join("\n"));
-  toast(`Loaded ${managerRepos.length} repositories for ${res.login}.`);
+async function openManagedRepo(repo, runQuality) {
+  if (!repo) return;
+  activeManagedRepo = repo;
+  activeManagedDetails = null;
+  activeQuality = null;
+  $("#repoDetails").innerHTML = '<div class="card mute small">Loading repository details…</div>';
+  try {
+    const parts = (repo.full_name || "").split("/");
+    const details = repo.source === "github"
+      ? await api().repository_details("github", $("#token").value.trim(), parts[0] || "", parts[1] || "", "")
+      : await api().repository_details("local", "", "", "", repo.path);
+    if (activeManagedRepo !== repo) return;
+    renderRepoDetails(details, repo.source, repo);
+    if (details.ok && repo.source === "github") {
+      const info = details.repo || {};
+      repo.tags = details.tags || []; repo.tag_count = repo.tags.length;
+      repo.topics = info.topics || repo.topics || []; repo.private = Boolean(info.private);
+      repo.archived = Boolean(info.archived); repo.description = info.description || repo.description || "";
+      renderRepoList();
+    }
+    if (runQuality && details.ok) await runManagedQuality();
+  } catch (error) {
+    if (activeManagedRepo === repo) $("#repoDetails").innerHTML = '<div class="error">' + esc(error.message || error) + '</div>';
+  }
+}
+function formatBytes(value) {
+  let size = Number(value || 0);
+  if (size < 1024) return size + " B";
+  const units = ["KB", "MB", "GB", "TB"];
+  size /= 1024;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit += 1; }
+  return size.toFixed(size >= 10 ? 0 : 1) + " " + units[unit];
+}
+function clearMergePreview() {
+  lastMergePreview = null;
+  if ($("#mergeFeedback")) $("#mergeFeedback").innerHTML = "";
+}
+function renderMergePreview(response) {
+  const output = $("#mergeFeedback");
+  if (!output) return;
+  if (!response || !response.ok) {
+    output.innerHTML = '<div class="error">' + esc(response && response.error || t("merge_preview_error")) + '</div>';
+    return;
+  }
+  const rows = (response.imports || []).map((item) => '<div class="preview-repo"><div><b class="ltr">' + esc(item.name) +
+    '</b><small class="path ltr">' + esc(item.path) + '</small></div><span>' + esc(item.file_count) + ' ' + esc(t("merge_preview_files")) +
+    '</span><span>' + esc(formatBytes(item.size_bytes)) + '</span><span>' + esc(item.commit_count) + ' ' + esc(t("merge_preview_commits")) + '</span></div>').join("");
+  output.innerHTML = '<div class="preview-card"><h3>' + esc(t("merge_preview_title")) + '</h3><p class="path ltr">' + esc(response.destination) + '</p>' +
+    '<div class="preview-repos">' + rows + '</div><div class="notice">' + esc(t("merge_snapshot_note")) + '</div>' +
+    '<label class="chk review-check"><input id="mergeReviewed" type="checkbox"><span>' + esc(t("merge_review")) + '</span></label>' +
+    '<button class="b" id="buildWorkspace" disabled>' + esc(t("merge_build")) + '</button></div>';
+  $("#mergeReviewed").onchange = () => { $("#buildWorkspace").disabled = !$("#mergeReviewed").checked; };
+  $("#buildWorkspace").onclick = buildMergedWorkspace;
+}
+async function previewLocalMerge() {
+  const paths = managerRepos.filter((repo) => repo.source === "local" && selectedMergePaths.has(repo.path)).map((repo) => repo.path);
+  const request = { paths, destination: $("#mergeDestination").value.trim(), name: $("#mergeName").value.trim(),
+    email: $("#mergeEmail").value.trim(), skipGenerated: $("#mergeSkipGenerated").checked };
+  clearMergePreview();
+  if (paths.length < 2) { renderMergePreview({ ok: false, error: t("merge_need_selection") }); return; }
+  if (!request.destination) { renderMergePreview({ ok: false, error: t("merge_destination_required") }); return; }
+  if (!request.name || !request.email) { renderMergePreview({ ok: false, error: t("merge_identity_required") }); return; }
+  const button = $("#previewMerge"); button.disabled = true; button.textContent = t("manager_loading");
+  try {
+    const response = await api().preview_local_merge(request.paths, request.destination, request.name, request.email, request.skipGenerated);
+    if (response && response.ok) response.request = request;
+    lastMergePreview = response && response.ok ? response : null;
+    renderMergePreview(response);
+  } catch (error) {
+    renderMergePreview({ ok: false, error: error.message || String(error) });
+  } finally {
+    button.disabled = false; button.textContent = t("merge_preview");
+  }
+}
+async function buildMergedWorkspace() {
+  const preview = lastMergePreview;
+  if (!preview || !preview.request || !$("#mergeReviewed").checked) return;
+  const request = preview.request;
+  const currentPaths = managerRepos.filter((repo) => repo.source === "local" && selectedMergePaths.has(repo.path)).map((repo) => repo.path);
+  if (JSON.stringify(currentPaths) !== JSON.stringify(request.paths) || $("#mergeDestination").value.trim() !== request.destination ||
+      $("#mergeName").value.trim() !== request.name || $("#mergeEmail").value.trim() !== request.email || $("#mergeSkipGenerated").checked !== request.skipGenerated) {
+    clearMergePreview(); toast(t("merge_plan_stale")); return;
+  }
+  const button = $("#buildWorkspace"); button.disabled = true; button.textContent = t("manager_loading");
+  try {
+    const result = await api().merge_local_repositories(request.paths, request.destination, request.name,
+      request.email, request.skipGenerated, true);
+    if (!result || !result.ok) { lastMergePreview = null; renderMergePreview({ ok: false, error: result && result.error || t("merge_preview_error") }); return; }
+    const name = (result.destination || "").replace(/[\\/]+$/, "").split(/[\\/]/).pop();
+    const localRepo = { source: "local", name: name || "combined-workspace", path: result.destination, tags: [], tag_count: 0,
+      branches: 1, commit_count: result.commits_created, recommendations: [] };
+    managerRepos = managerRepos.filter((repo) => repo.path !== result.destination).concat([localRepo]);
+    selectedMergePaths.clear(); lastMergePreview = null;
+    updateDashboardStats(); renderRepoList();
+    $("#mergeFeedback").innerHTML = '<div class="okbox"><b>' + esc(t("merge_done")) + '</b><p class="path ltr">' + esc(result.destination) + '</p>' +
+      '<p>' + esc(result.history_note || "") + '</p><button class="g sm" id="openMergedWorkspace">' + esc(t("merge_open")) + '</button></div>';
+    $("#openMergedWorkspace").onclick = () => api().open_path(result.destination);
+    toast(t("merge_done"));
+  } catch (error) {
+    lastMergePreview = null; renderMergePreview({ ok: false, error: error.message || String(error) });
+  } finally {
+    if ($("#buildWorkspace")) { $("#buildWorkspace").disabled = false; $("#buildWorkspace").textContent = t("merge_build"); }
+  }
+}
+function cleanupChangeLabels(item) {
+  const changeLabels = { archived: "cleanup_change_archived", private: "cleanup_change_private",
+    has_issues: "cleanup_change_has_issues", has_wiki: "cleanup_change_has_wiki", has_projects: "cleanup_change_has_projects", delete: "cleanup_delete" };
+  const changes = Object.keys(item.changes || {}).map((key) => t(changeLabels[key] || key));
+  return changes.length ? changes.map((label) => '<span class="badge b-medium">' + esc(label) + '</span>').join("") :
+    '<span class="badge b-ok">' + esc(t("cleanup_no_change")) + '</span>';
+}
+function renderCleanupPreview(plan) {
+  const output = $("#cleanupPreview");
+  if (!output) return;
+  if (!plan || !plan.ok) {
+    output.innerHTML = plan && plan.error ? '<div class="error">' + esc(plan.error) + '</div>' : "";
+    return;
+  }
+  lastCleanupPlan = plan;
+  const action = plan.action;
+  const warningKey = action === "archive" ? "cleanup_warning_archive" : action === "make_private" ? "cleanup_warning_private" :
+    action === "delete" ? "cleanup_warning_delete" : "cleanup_warning_features";
+  const items = (plan.items || []).map((item) => '<div class="preview-repo cleanup-preview-repo"><div><b class="ltr">' + esc(item.full_name) +
+    '</b><small>' + esc(item.description || "") + '</small></div><span>' + esc(item.private ? t("manager_private") : t("manager_public")) + '</span>' +
+    '<span>★ ' + esc(item.stars || 0) + ' · ⑂ ' + esc(item.forks || 0) + ' · ' + esc(item.open_issues || 0) + ' ' + esc(t("cleanup_open_items")) + '</span><div>' + cleanupChangeLabels(item) + '</div></div>').join("");
+  const typed = action === "delete" ? '<label class="f" for="cleanupTypedConfirm">' + esc(t("cleanup_type_delete")) + '</label>' +
+    '<code class="confirmation-phrase ltr">' + esc(plan.items[0].confirmation_phrase) + '</code><input id="cleanupTypedConfirm" type="text" dir="ltr" autocomplete="off">' : "";
+  output.innerHTML = '<div class="preview-card cleanup-plan"><h3>' + esc(t("cleanup_plan_title")) + '</h3><div class="cleanup-preview-list">' + items + '</div>' +
+    '<div class="notice ' + (action === "delete" ? "danger-notice" : "") + '">' + esc(t(warningKey)) + '</div>' + typed +
+    '<label class="chk review-check"><input id="cleanupReviewed" type="checkbox"><span>' + esc(t("cleanup_review")) + '</span></label>' +
+    '<button class="b ' + (action === "delete" ? "danger" : "") + '" id="applyCleanup" disabled>' + esc(t("cleanup_apply")) + '</button></div>';
+  const updateButton = () => {
+    const reviewed = $("#cleanupReviewed").checked;
+    const phraseOk = action !== "delete" || $("#cleanupTypedConfirm").value.trim() === plan.items[0].confirmation_phrase;
+    $("#applyCleanup").disabled = !(reviewed && phraseOk);
+  };
+  $("#cleanupReviewed").onchange = updateButton;
+  if ($("#cleanupTypedConfirm")) $("#cleanupTypedConfirm").oninput = updateButton;
+  $("#applyCleanup").onclick = applyCleanupPlan;
+}
+async function previewCleanupPlan() {
+  const names = managerRepos.filter((repo) => repo.source === "github" && selectedCleanupNames.has(repo.full_name)).map((repo) => repo.full_name);
+  const action = $("#cleanupAction").value;
+  lastCleanupPlan = null; $("#cleanupPreview").innerHTML = "";
+  if (!names.length) { renderCleanupPreview({ ok: false, error: t("cleanup_selection_error") }); return; }
+  if (action === "delete" && names.length !== 1) { renderCleanupPreview({ ok: false, error: t("cleanup_delete_requires_one") }); return; }
+  const button = $("#previewCleanup"); button.disabled = true; button.textContent = t("manager_loading");
+  try {
+    const plan = await api().preview_repository_cleanup(names, action, $("#token").value.trim());
+    renderCleanupPreview(plan);
+  } catch (error) {
+    renderCleanupPreview({ ok: false, error: error.message || String(error) });
+  } finally {
+    button.disabled = false; button.textContent = t("cleanup_preview");
+  }
+}
+async function applyCleanupPlan() {
+  const plan = lastCleanupPlan;
+  if (!plan || !$("#cleanupReviewed").checked) return;
+  const names = plan.items.map((item) => item.full_name);
+  const confirmation = $("#cleanupTypedConfirm") ? $("#cleanupTypedConfirm").value.trim() : "";
+  const button = $("#applyCleanup"); button.disabled = true; button.textContent = t("manager_loading");
+  try {
+    const result = await api().apply_repository_cleanup(names, plan.action, true, confirmation, $("#token").value.trim());
+    if (!result || !result.ok) { lastCleanupPlan = null; renderCleanupPreview({ ok: false, error: result && result.error || t("cleanup_result_failed") }); return; }
+    const rows = (result.results || []).map((item) => '<div class="' + (item.ok ? "cleanup-result-ok" : "cleanup-result-error") + '">' +
+      (item.ok ? "✓ " : "! ") + '<b class="ltr">' + esc(item.full_name) + '</b> — ' + esc(item.ok ?
+        (item.unchanged ? t("cleanup_no_change") : t("cleanup_done_item")) : item.error || t("cleanup_result_failed")) + '</div>').join("");
+    lastCleanupPlan = null; selectedCleanupNames.clear();
+    $("#cleanupPreview").innerHTML = '<div class="' + (result.failure_count ? "error" : "okbox") + '"><b>' +
+      esc(result.failure_count ? t("cleanup_result_failed") : t("cleanup_result_ok")) + '</b>' + rows + '</div>';
+    await loadRepositories();
+  } catch (error) {
+    lastCleanupPlan = null; renderCleanupPreview({ ok: false, error: error.message || String(error) });
+  } finally {
+    if ($("#applyCleanup")) { $("#applyCleanup").disabled = false; $("#applyCleanup").textContent = t("cleanup_apply"); }
+  }
+}
+function invalidateCleanupPreview() {
+  lastCleanupPlan = null;
+  if ($("#cleanupPreview")) $("#cleanupPreview").innerHTML = "";
+}
+
+$("#repoSearch").addEventListener("input", renderRepoList);
+$("#repoSourceFilter").addEventListener("change", renderRepoList);
+$("#repoSort").addEventListener("change", renderRepoList);
+$("#previewMerge").onclick = previewLocalMerge;
+$("#mergeDestination").addEventListener("input", clearMergePreview);
+$("#mergeSkipGenerated").addEventListener("change", clearMergePreview);
+$("#mergeName").addEventListener("input", clearMergePreview);
+$("#mergeEmail").addEventListener("input", clearMergePreview);
+$("#browseMergeDestination").onclick = async () => {
+  const path = await api().browse(); if (path) { $("#mergeDestination").value = path; clearMergePreview(); }
 };
+$("#cleanupAction").addEventListener("change", invalidateCleanupPreview);
+$("#previewCleanup").onclick = previewCleanupPlan;
+
+$("#browseLocalRepo").onclick = async () => {
+  const path = await api().browse();
+  if (path) $("#localRepoPath").value = path;
+};
+async function loadRepositories() {
+  const button = $("#loadRepos");
+  if (!button) return;
+  button.disabled = true;
+  $("#managerError").classList.add("hide");
+  try {
+    const path = $("#localRepoPath").value.trim();
+    const result = await api().list_repositories($("#token").value.trim(), path ? [path] : []);
+    if (!result || !result.ok) {
+      $("#managerError").textContent = result && result.error || "Could not load repositories.";
+      $("#managerError").classList.remove("hide");
+      return;
+    }
+    state.githubLogin = result.login || state.githubLogin;
+    managerRepos = [...(result.github || []), ...(result.local || [])];
+    selectedMergePaths = new Set(Array.from(selectedMergePaths).filter((value) => managerRepos.some((repo) => repo.source === "local" && repo.path === value)));
+    selectedCleanupNames = new Set(Array.from(selectedCleanupNames).filter((value) => managerRepos.some((repo) => repo.source === "github" && repo.full_name === value)));
+    updateDashboardStats(); renderRepoList();
+    if (result.errors && result.errors.length) toast(result.errors.map((item) => item.path + ": " + item.error).join("\n"));
+    $("#workspaceGreeting").textContent = "@" + (result.login || "GitHub");
+  } catch (error) {
+    $("#managerError").textContent = error.message || String(error);
+    $("#managerError").classList.remove("hide");
+  } finally {
+    button.disabled = false;
+    button.textContent = t("manager_refresh");
+  }
+}
+$("#loadRepos").onclick = loadRepositories;
