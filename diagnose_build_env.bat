@@ -1,3 +1,4 @@
+rem Developer: Yusuf Al-Hamzi (email not supplied)
 @echo off
 rem no setlocal on purpose - a PATH fix that reverts when the script exits is useless to the user
 
@@ -104,3 +105,4 @@ echo Full report: %LOGFILE%
 
 :done
 pause
+rem End developer signature: Yusuf Al-Hamzi (email not supplied)

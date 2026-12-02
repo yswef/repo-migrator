@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 import logging
 import os
 import re
@@ -567,3 +568,4 @@ class Migrator:
         for group in chunks(leftovers):
             run_git(["push", "migrator_legacy", "--delete"] + group, self.repo)
         run_git(["remote", "remove", "migrator_legacy"], self.repo)
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

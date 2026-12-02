@@ -1,0 +1,300 @@
+{
+  "map_version": 1,
+  "application": {
+    "name": "Repo Migrator",
+    "app_id": 14,
+    "type": "desktop",
+    "version": "2.4.0"
+  },
+  "archive": "mother_panel_delivery.zip",
+  "layout": "ZIP entries are relative to the installation root; extract paths without flattening or reordering.",
+  "install_mode": "source handoff; no Mother Panel database row, PHP project, token, or installer is created by this archive",
+  "install_order": [
+    {
+      "order": 1,
+      "path": "MOTHER_PANEL_MAP.json",
+      "target": "MOTHER_PANEL_MAP.json",
+      "sha256": null,
+      "self_reference": true
+    },
+    {
+      "order": 2,
+      "path": "mother_panel/APP_METADATA.json",
+      "target": "mother_panel/APP_METADATA.json",
+      "sha256": "b491ed4a6773397c560e0a00859bcb796b150988178ab3e22317793d2e3e61e9"
+    },
+    {
+      "order": 3,
+      "path": "CHANGELOG.md",
+      "target": "CHANGELOG.md",
+      "sha256": "792eeb9cf65d64da9169746b71311cfe6f50502b68425aaf8469978663a636a6"
+    },
+    {
+      "order": 4,
+      "path": "MOTHER_PANEL_HANDOFF.md",
+      "target": "MOTHER_PANEL_HANDOFF.md",
+      "sha256": "ba8960bb91b65967b8838609137eb820bd5e4cca3d05da1cce7329e9bd1db2ed"
+    },
+    {
+      "order": 5,
+      "path": "README.md",
+      "target": "README.md",
+      "sha256": "83fd4b64d46fd984e472a25971719f5a0cc9e9cc7d3ca677c106dc10affc3764"
+    },
+    {
+      "order": 6,
+      "path": "requirements.txt",
+      "target": "requirements.txt",
+      "sha256": "6a0b047f1acfe65d911767032fe6ed4296cbcc33ad4fcd5eccd51cb7498b7dbe"
+    },
+    {
+      "order": 7,
+      "path": "assets/repo-migrator.ico",
+      "target": "assets/repo-migrator.ico",
+      "sha256": "aab8876ba38eb62dbcbe1eeccd85c8cba6dea79f6f9f309c67bf6263b630d762"
+    },
+    {
+      "order": 8,
+      "path": "ui/app.js",
+      "target": "ui/app.js",
+      "sha256": "2984e160fc1cc8ba221d8d5d87e25f3001344353337d89f7e5720456cc030472"
+    },
+    {
+      "order": 9,
+      "path": "ui/i18n.js",
+      "target": "ui/i18n.js",
+      "sha256": "4ac6e79e1352cc5c5ca1dbea3ff0a7448967831337093e092ed2b12025942344"
+    },
+    {
+      "order": 10,
+      "path": "ui/icon.svg",
+      "target": "ui/icon.svg",
+      "sha256": "acd7db7ab44dba9b0162b85eee56d9873c8e933029b50cbc0f57fd0bff3725c1"
+    },
+    {
+      "order": 11,
+      "path": "ui/index.html",
+      "target": "ui/index.html",
+      "sha256": "d14587ce16393ab66a6cf2abac71ae92b8e60747642015da9aa02c9c423693b7"
+    },
+    {
+      "order": 12,
+      "path": "ui/style.css",
+      "target": "ui/style.css",
+      "sha256": "077c767b3f6d15e8d89697171d402ea54607d2778235325b41065d001ead95f1"
+    },
+    {
+      "order": 13,
+      "path": "core/__init__.py",
+      "target": "core/__init__.py",
+      "sha256": "3fdd159e8a06751e8f3079ee45021ee954d48b74d3617036e423bbbb834b299b"
+    },
+    {
+      "order": 14,
+      "path": "core/analyzer.py",
+      "target": "core/analyzer.py",
+      "sha256": "3ca59ac89a3f7fd252322ee21d1cba5e05e134f4f77478596ed6f361afb7fcf1"
+    },
+    {
+      "order": 15,
+      "path": "core/credentials.py",
+      "target": "core/credentials.py",
+      "sha256": "4665a5ba7562a17bf2350a147bde63d362fa9df61d3f4fd317aceea343b48b90"
+    },
+    {
+      "order": 16,
+      "path": "core/github_api.py",
+      "target": "core/github_api.py",
+      "sha256": "be289e6634bb65c1530bf9d0ff31bf5d57c8973327f1ec9d36d7c1ada65ff3b3"
+    },
+    {
+      "order": 17,
+      "path": "core/gitutil.py",
+      "target": "core/gitutil.py",
+      "sha256": "5746fbf395340d2d703cb25ccab906780d91fe019078b2857d07897b1b7ff9b4"
+    },
+    {
+      "order": 18,
+      "path": "core/mother_panel.py",
+      "target": "core/mother_panel.py",
+      "sha256": "116d71035447e9e9ea1e5bdad619b3d30f7b4ab43bceaea75c6a324bea3e6c2f"
+    },
+    {
+      "order": 19,
+      "path": "core/patterns.py",
+      "target": "core/patterns.py",
+      "sha256": "d44568837ecdeae4f7cc2e3847195de2ad90e9cc69b1fca6ff00eecacbe947a5"
+    },
+    {
+      "order": 20,
+      "path": "core/php_dashboard.py",
+      "target": "core/php_dashboard.py",
+      "sha256": "5dc597a22b44d789902719bc6dc73abaf242a0dde59cc9175598fc3f6f0680cd"
+    },
+    {
+      "order": 21,
+      "path": "core/pipeline.py",
+      "target": "core/pipeline.py",
+      "sha256": "85fa3781f8d415bac113f77a5cf3c244807beb1e589fbdfe10becbe44cdcfab2"
+    },
+    {
+      "order": 22,
+      "path": "core/project_exchange.py",
+      "target": "core/project_exchange.py",
+      "sha256": "76831b11f450df5a30381bc19a18cf5b08dd819e19ccb9ad08fa1fd2792f5320"
+    },
+    {
+      "order": 23,
+      "path": "core/repository_manager.py",
+      "target": "core/repository_manager.py",
+      "sha256": "f5b438be8dc4d3fa79eea0abe13e37c56fc4d98a780e6a1608ff33f73722f7ba"
+    },
+    {
+      "order": 24,
+      "path": "core/repository_quality.py",
+      "target": "core/repository_quality.py",
+      "sha256": "f53be023eabc94c6ecc4d0d00ce583ba1821658f1652f7cbf512abacf04fb7a3"
+    },
+    {
+      "order": 25,
+      "path": "core/rewriter.py",
+      "target": "core/rewriter.py",
+      "sha256": "132395297c448d0f22f01a2f4779c3c91030d132f459b568f53f9165a925ec2e"
+    },
+    {
+      "order": 26,
+      "path": "core/settings.py",
+      "target": "core/settings.py",
+      "sha256": "08f42b5be380772935b83443bd73ccde512c6b517e03d561a28ff20e6028d31c"
+    },
+    {
+      "order": 27,
+      "path": "migrator.py",
+      "target": "migrator.py",
+      "sha256": "ff79146f10cd57cdad5df20bbe8230b5d8d320876693b354410f45f7a5c4236e"
+    },
+    {
+      "order": 28,
+      "path": "app.py",
+      "target": "app.py",
+      "sha256": "3a688f68a2b644660021840145b020f346f6bd3be19e987f1c29f93831826033"
+    },
+    {
+      "order": 29,
+      "path": "tests/make_fixture.py",
+      "target": "tests/make_fixture.py",
+      "sha256": "0152873cd33471eba032426461b158e2ff197840e42bb2d74ca1dc067e433f9a"
+    },
+    {
+      "order": 30,
+      "path": "tests/test_core.py",
+      "target": "tests/test_core.py",
+      "sha256": "59a0f25bc331bc3bc30ac811c0eabc676b5ef0d335f2b9b2235c7e9d0339ce8d"
+    },
+    {
+      "order": 31,
+      "path": "tests/test_credentials.py",
+      "target": "tests/test_credentials.py",
+      "sha256": "fa7fcb16fcc0d5776ab3ee43bfd4ecfbf4cdd119aecf75174c7b5a3661f90b9f"
+    },
+    {
+      "order": 32,
+      "path": "tests/test_mother_panel.py",
+      "target": "tests/test_mother_panel.py",
+      "sha256": "0c593eb820a91ad6de47abe9fae09dd3b30cd8d83ed96dc72446ba8a937d8fbc"
+    },
+    {
+      "order": 33,
+      "path": "tests/test_project_exchange.py",
+      "target": "tests/test_project_exchange.py",
+      "sha256": "be084a7d7e5c0fb116611011a6afdc6c041603ee2286d30bb1012a039046b72d"
+    },
+    {
+      "order": 34,
+      "path": "tests/test_repository_manager.py",
+      "target": "tests/test_repository_manager.py",
+      "sha256": "9cba2bae52ac38e539915d6d3f8c56aafe6d709e80cba5c3193bf527f0f6b6c2"
+    },
+    {
+      "order": 35,
+      "path": "tests/ui_smoke.py",
+      "target": "tests/ui_smoke.py",
+      "sha256": "a1791b9ea44250322ad88649f76ca96574767cc0af7f2e740d61ca584d40aaff"
+    },
+    {
+      "order": 36,
+      "path": "tools/build_mother_panel_delivery.py",
+      "target": "tools/build_mother_panel_delivery.py",
+      "sha256": "5d5f6c2a607799a72bbab58f937db387b8c487298bb13a6db0ba796b1e0eb9ab"
+    },
+    {
+      "order": 37,
+      "path": "tools/verify_mother_panel_package.py",
+      "target": "tools/verify_mother_panel_package.py",
+      "sha256": "5e131be8dfa8269c39aa323d1e1152018ca3fcba50d7463104dd070ae30bbbcf"
+    },
+    {
+      "order": 38,
+      "path": ".github/workflows/windows-installer.yml",
+      "target": ".github/workflows/windows-installer.yml",
+      "sha256": "f283256fd368f241b76b028c6b81b412b7ac6a3107754625a720066e7ab4120c"
+    },
+    {
+      "order": 39,
+      "path": "build.bat",
+      "target": "build.bat",
+      "sha256": "2ec8fc5e6128027a46b12e4cec91bbf95f5205ae0e6f5f35813564ece5049014"
+    },
+    {
+      "order": 40,
+      "path": "diagnose_build_env.bat",
+      "target": "diagnose_build_env.bat",
+      "sha256": "b842d76be6547fc79000efb56e68b2f84143a0d704b38ae9e7d9663eaf0233ee"
+    },
+    {
+      "order": 41,
+      "path": "installer.iss",
+      "target": "installer.iss",
+      "sha256": "994808a17e0c582e0a2258584fb2740f2f87255e01b953342160b0499ca51256"
+    },
+    {
+      "order": 42,
+      "path": "run.bat",
+      "target": "run.bat",
+      "sha256": "d8d17a06d948dd7c37205dc0839a4ccb75d1d9e8cca8f1c641505e0015c43419"
+    },
+    {
+      "order": 43,
+      "path": ".gitignore",
+      "target": ".gitignore",
+      "sha256": "cbe607dc2a7f805280f73efe17ea2ddf582230b5828fea2442ee91661cbd7155"
+    },
+    {
+      "order": 44,
+      "path": "GITHUB_TOKEN_GUIDE_AR.md",
+      "target": "GITHUB_TOKEN_GUIDE_AR.md",
+      "sha256": "027a7cb071f9b203d44c00eab097cfe123b68f279bc1b30caeb16c786b7c2b69"
+    },
+    {
+      "order": 45,
+      "path": "python_pip_diagnosis.txt",
+      "target": "python_pip_diagnosis.txt",
+      "sha256": "d2e4dda607a13d08db6d444a6de8056bfea70f33d7e1bb476ecf65aea66d0076"
+    },
+    {
+      "order": 46,
+      "path": "repo_info.md",
+      "target": "repo_info.md",
+      "sha256": "09456aa98343948d377a126dd3ae1de672a296c2f68f9bca4ffeda31a5ab8e3c"
+    }
+  ],
+  "verify": {
+    "command": "python tools/verify_mother_panel_package.py . mother_panel_delivery.zip",
+    "must_pass": true,
+    "requires_handoff_review": true,
+    "completion_allowed": false,
+    "note": "File/hash/order verification is not Mother Panel installation or API verification."
+  },
+  "secrets_policy": "No raw credentials are included. The parent must supply a reviewed token-provider contract.",
+  "map_hash_note": "MOTHER_PANEL_MAP.json is intentionally excluded from its own hash list to avoid a recursive checksum; verify the map structurally and preserve it as a required handoff file."
+}

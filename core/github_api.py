@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 """Minimal GitHub REST client (urllib only). The token is only ever sent to api.github.com."""
 import json
 import os
@@ -366,3 +367,4 @@ def diagnose(token=""):
         except GitError as exc:
             add("token", False, exc)
     return checks
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

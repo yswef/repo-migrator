@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Developer: Yusuf Al-Hamzi (email not supplied) -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -44,6 +45,7 @@
 <div class="layout">
 <nav id="nav" aria-label="Primary navigation" data-i18n-aria-label="nav_label">
   <button data-tab="manager" class="on" data-i18n="nav_manager">My workspace</button>
+  <button data-tab="motherAdmin" data-i18n="nav_mother_admin">Mother Panel Admin</button>
   <button data-tab="source" data-i18n="nav_source"></button>
   <button data-tab="options" data-i18n="nav_options"></button>
   <button data-tab="run" data-i18n="nav_run"></button>
@@ -62,6 +64,7 @@
     <div class="dashboard-profile"><span class="profile-orb">◉</span><div><small data-i18n="dashboard_signed_in">SIGNED IN AS</small><b id="workspaceGreeting">GitHub</b></div></div>
   </div>
   <div class="dashboard-stats" id="dashboardStats" aria-live="polite"></div>
+  <div class="notice exchange-spec-note" data-i18n="php_dashboard_waiting">تكامل لوحة PHP معطّل حتى تزويد مواصفات API والمصادقة والمزامنة؛ لا توجد اتصالات أو عناوين مفترضة.</div>
 
   <div class="card repo-toolbar-card">
     <div class="row repo-toolbar-head"><div><span class="eyebrow" data-i18n="manager_discover_label">LOCAL DISCOVERY</span><h2 data-i18n="manager_repositories">Repositories</h2></div>
@@ -96,6 +99,44 @@
     </section>
   </div>
   <div id="repoDetails" aria-live="polite"></div>
+  <div id="exchangeRollbackPanel" aria-live="polite"></div>
+</section>
+
+<!-- ============ MOTHER PANEL ADMIN STATUS ============ -->
+<section class="tab" id="tab-motherAdmin">
+  <div class="dashboard-hero">
+    <div class="dashboard-copy"><span class="eyebrow" data-i18n="mother_admin_eyebrow">APPLICATION ADMINISTRATION</span>
+      <h2 data-i18n="mother_admin_title">Mother Panel — Repo Migrator</h2>
+      <p data-i18n="mother_admin_intro">App-scoped administration is shown only from the Mother Panel API; no sample data is displayed.</p>
+    </div>
+    <div class="badge b-medium" id="motherAdminState">Not connected</div>
+  </div>
+  <div class="card">
+    <h2 data-i18n="mother_admin_connection">Connection and scope</h2>
+    <div id="motherAdminConnection" class="notice" role="status"></div>
+    <div class="stats">
+      <div class="stat"><b>14</b><small data-i18n="mother_admin_app_id">Application ID (app_id)</small></div>
+      <div class="stat"><b id="motherAdminApiBase">—</b><small data-i18n="mother_admin_api_base">HTTPS API base configured</small></div>
+      <div class="stat"><b id="motherAdminTokenProvider">—</b><small data-i18n="mother_admin_token_provider">Parent token provider</small></div>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2 data-i18n="mother_admin_stats">Application statistics</h2>
+      <p class="mute small" data-i18n="mother_admin_unavailable">Unavailable until the Mother Panel contract is configured. No placeholder counts are shown.</p>
+      <div id="motherAdminMetrics" class="stats"></div>
+    </div>
+    <div class="card"><h2 data-i18n="mother_admin_siblings">Other developer applications</h2>
+      <p class="mute small" data-i18n="mother_admin_siblings_pending">Sibling app cards load from the app-scoped status API; none were supplied in this handoff.</p>
+      <div id="motherAdminSiblings" class="repo-grid"></div>
+    </div>
+  </div>
+  <div class="card"><h2 data-i18n="mother_admin_developer">Developer</h2>
+    <p><b data-i18n="mother_admin_developer_name">يوسف الحمزي</b></p>
+    <p class="mute small" data-i18n="mother_admin_developer_email_missing">Developer email was not supplied; request it from the developer.</p>
+  </div>
+  <div class="card"><h2 data-i18n="mother_admin_github">Central GitHub administration</h2>
+    <p class="mute small" data-i18n="mother_admin_github_note">The central GitHub token must remain on the Mother Panel server. This desktop build does not retrieve it and still has legacy direct-GitHub workflows pending server proxy migration.</p>
+  </div>
 </section>
 
 <!-- ============ SOURCE ============ -->
@@ -261,3 +302,4 @@
 <script src="app.js"></script>
 </body>
 </html>
+<!-- End developer signature: Yusuf Al-Hamzi (email not supplied) -->

@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 import logging, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -143,3 +144,4 @@ class RecreateTest(unittest.TestCase):
         self.assertTrue(calls[2][2] is True and calls[2][3] == "desc")
         self.assertTrue(calls[4][1].startswith("KiraPass-old-"))
         self.assertEqual(run_git(["for-each-ref", "--format=%(refname)", "refs/heads"], remote), "refs/heads/main")
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

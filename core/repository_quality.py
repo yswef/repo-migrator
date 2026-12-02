@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 """Deterministic repository-quality scoring shared by local and GitHub scans."""
 from datetime import datetime, timezone
 import re
@@ -134,3 +135,4 @@ def github_report(repo, facts):
     ]
     return _report("github", repo.get("full_name") or repo.get("name") or "Repository", checks,
                    repo.get("html_url") or "")
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

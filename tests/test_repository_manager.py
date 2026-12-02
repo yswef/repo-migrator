@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 import subprocess
 import tempfile
 import unittest
@@ -274,3 +275,4 @@ class RepositoryManagerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

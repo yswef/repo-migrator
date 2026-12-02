@@ -1,4 +1,5 @@
-name: Build Windows installer
+# Developer: Yusuf Al-Hamzi (email not supplied)
+name: Build and release Repo Migrator
 
 on:
   workflow_dispatch:
@@ -6,25 +7,100 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Validate release tag and export application version
+        shell: pwsh
+        run: |
+          $sourceMatch = Select-String -Path "core/__init__.py" -Pattern '^__version__\s*=\s*"([^"]+)"'
+          if (-not $sourceMatch) { throw "Could not read the source application version." }
+          $version = $sourceMatch.Matches[0].Groups[1].Value
+          if ($env:GITHUB_EVENT_NAME -eq "push" -and $env:GITHUB_REF.StartsWith("refs/tags/")) {
+            $expectedTag = "v$version"
+            if ($env:GITHUB_REF_NAME -ne $expectedTag) {
+              throw "Refusing release: tag $env:GITHUB_REF_NAME does not match source version $expectedTag."
+            }
+          }
+          $installerMatch = Select-String -Path "installer.iss" -Pattern '^  #define MyAppVersion "([^"]+)"'
+          if (-not $installerMatch -or $installerMatch.Matches[0].Groups[1].Value -ne $version) {
+            throw "Refusing build: installer fallback version must be updated along with the source version."
+          }
+          $metadata = Get-Content "mother_panel/APP_METADATA.json" -Raw | ConvertFrom-Json
+          if ($metadata.version -ne $version) { throw "App metadata version does not match source version." }
+          "APP_VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Build Mother Panel source handoff ZIP and MAP
+        shell: pwsh
+        run: python tools/build_mother_panel_delivery.py
+
+      - name: Verify MAP, file hashes, ZIP order, and handoff gate
+        shell: pwsh
+        run: python tools/verify_mother_panel_package.py . mother_panel_delivery.zip
+
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
+
       - name: Add Inno Setup compiler to PATH
         shell: pwsh
         run: echo "$env:ProgramFiles(x86)\Inno Setup 6" >> $env:GITHUB_PATH
-      - name: Build EXE and Setup installer
+
+      - name: Build Windows EXE and Setup installer
         shell: cmd
         run: build.bat
-      - name: Upload installer artifact
+
+      - name: Build combined application and Mother Panel release ZIP
+        shell: pwsh
+        run: |
+          $version = $env:APP_VERSION
+          $setup = "installer/RepoMigrator-Setup-$version.exe"
+          if (-not (Test-Path $setup)) { throw "Windows installer was not produced: $setup" }
+          if (-not (Test-Path "mother_panel_delivery.zip")) { throw "Mother Panel source ZIP is missing." }
+          $stage = Join-Path $env:RUNNER_TEMP "RepoMigrator-release-bundle"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item $setup (Join-Path $stage "RepoMigrator-Setup-$version.exe")
+          Copy-Item "mother_panel_delivery.zip" (Join-Path $stage "mother_panel_delivery.zip")
+          Copy-Item "MOTHER_PANEL_MAP.json" (Join-Path $stage "MOTHER_PANEL_MAP.json")
+          Copy-Item "MOTHER_PANEL_HANDOFF.md" (Join-Path $stage "MOTHER_PANEL_HANDOFF.md")
+          Copy-Item "mother_panel/APP_METADATA.json" (Join-Path $stage "APP_METADATA.json")
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath "installer/RepoMigrator-$version-Release.zip" -CompressionLevel Optimal -Force
+
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: RepoMigrator-Windows-Setup
-          path: installer/RepoMigrator-Setup-2.4.0.exe
+          name: RepoMigrator-Windows-Release
+          path: |
+            installer/RepoMigrator-Setup-*.exe
+            installer/RepoMigrator-*-Release.zip
+            mother_panel_delivery.zip
           if-no-files-found: error
+
+      - name: Publish GitHub Release for the pushed version tag
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = $env:APP_VERSION
+          gh release create $tag `
+            "installer/RepoMigrator-Setup-$version.exe" `
+            "installer/RepoMigrator-$version-Release.zip" `
+            "mother_panel_delivery.zip" `
+            --repo $env:GITHUB_REPOSITORY `
+            --verify-tag `
+            --title "Repo Migrator $tag" `
+            --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw "GitHub Release creation failed for $tag; build artifacts remain available." }
+
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

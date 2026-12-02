@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 import sys
 import types
 import unittest
@@ -40,3 +41,4 @@ class CredentialsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 """History rewriting engine.
 
 Rebuilds the selected branches commit by commit with `git commit-tree` (no filter-branch, no
@@ -259,3 +260,4 @@ def rewrite(work, branches, opts, progress=None):
     finally:
         cat.close()
         stripper.close()
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

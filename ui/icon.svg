@@ -1,3 +1,4 @@
+<!-- Developer: Yusuf Al-Hamzi (email not supplied) -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Repo Migrator">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
@@ -20,3 +21,4 @@
   <circle cx="84" cy="120" r="5" fill="#665ce8"/>
   <circle cx="129" cy="165" r="5" fill="#665ce8"/>
 </svg>
+<!-- End developer signature: Yusuf Al-Hamzi (email not supplied) -->

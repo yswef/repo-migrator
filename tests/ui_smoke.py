@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 """Loads ui/index.html in headless Chromium with a mocked pywebview API (real core analysis) and checks rendering."""
 import json, sys, tempfile, os, time
 from pathlib import Path
@@ -74,3 +75,4 @@ with sync_playwright() as p:
     assert not pg.locator("#applyCleanup").is_disabled(), "exact delete phrase should enable reviewed cleanup"
     b.close()
 print("JS errors:", errs or "none")
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

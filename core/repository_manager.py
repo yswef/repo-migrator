@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 """Repository inventory, history, quality checks, tags and diff services."""
 import os
 import re
@@ -718,3 +719,4 @@ def apply_github_cleanup(token, full_names, action, reviewed=False, confirmation
     return {"action": action, "results": results,
             "success_count": sum(1 for item in results if item["ok"]),
             "failure_count": sum(1 for item in results if not item["ok"])}
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

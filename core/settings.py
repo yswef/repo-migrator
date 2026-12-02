@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 """Persistent, non-sensitive settings and run history (the GitHub token is never saved)."""
 import json
 from pathlib import Path
@@ -34,3 +35,4 @@ def list_reports(limit=20):
         except (OSError, ValueError):
             continue
     return rows
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

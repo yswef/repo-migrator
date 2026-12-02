@@ -1,4 +1,5 @@
-/* Repo Migrator UI. Talks to Python through window.pywebview.api; long jobs are polled. */
+/* Developer: Yusuf Al-Hamzi (email not supplied). Repo Migrator UI. */
+/* Talks to Python through window.pywebview.api; long jobs are polled. */
 let LANG = (function () { try { return localStorage.getItem("lang") || "ar"; } catch (e) { return "ar"; } })();
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -64,6 +65,7 @@ function applyLang() {
   if (state.gh) renderGh(state.gh, $("#ghOut"));
   if (state.lastResult) renderResult(state.lastResult);
   updateDashboardStats(); renderRepoList();
+  if (state.init && state.init.mother_panel) renderMotherPanelAdmin(state.init.mother_panel);
   if (lastMergePreview) renderMergePreview(lastMergePreview);
   if (lastCleanupPlan) renderCleanupPreview(lastCleanupPlan);
   if (activeManagedRepo && activeManagedDetails && activeManagedDetails.ok) {
@@ -453,6 +455,17 @@ $("#lkBtn").onclick = async () => {
 };
 
 /* ------------------------------------------------------------------ boot */
+function renderMotherPanelAdmin(info) {
+  const connected = !!info.connected;
+  $("#motherAdminState").textContent = connected ? t("mother_admin_connected") : t("mother_admin_pending");
+  $("#motherAdminState").className = "badge " + (connected ? "b-ok" : "b-medium");
+  $("#motherAdminApiBase").textContent = info.api_base_configured ? t("mother_admin_yes") : t("mother_admin_no");
+  $("#motherAdminTokenProvider").textContent = info.app_token_provider_configured ? t("mother_admin_yes") : t("mother_admin_no");
+  $("#motherAdminConnection").textContent = info.message || t("mother_admin_not_configured");
+  $("#motherAdminMetrics").innerHTML = ["users", "downloads", "licenses", "ratings"].map((key) =>
+    '<div class="stat"><b>—</b><small>' + esc(t("mother_admin_metric_" + key)) + '</small></div>').join("");
+  $("#motherAdminSiblings").innerHTML = '<div class="empty-state">' + esc(t("mother_admin_siblings_pending")) + '</div>';
+}
 function showLogin(message) {
   $("#appShell").classList.add("app-locked");
   $("#loginOverlay").classList.remove("hide");
@@ -488,6 +501,7 @@ window.addEventListener("pywebviewready", async () => {
   if (init.identity.name) { $("#name").value = init.identity.name; $("#mergeName").value = init.identity.name; }
   if (init.identity.email) { $("#email").value = init.identity.email; $("#mergeEmail").value = init.identity.email; }
   loadSettings(init.settings);
+  renderMotherPanelAdmin(init.mother_panel || {});
   if (init.settings && init.settings.lang && !localStorage.getItem("lang")) LANG = init.settings.lang;
   applyLang();
   if (init.authenticated && init.auth_user) unlockApp(init.auth_user);
@@ -541,7 +555,55 @@ function repoCard(r, index) {
     ((tagMarkupHtml || topicMarkupHtml) ? '<div class="repo-meta repo-tags">' + tagMarkupHtml + topicMarkupHtml + '</div>' : '') +
     (recommendation ? '<p class="repo-recommendation"><b>' + esc(t("manager_improvement")) + ':</b> ' + esc(recommendation) + '</p>' : "") +
     '<div class="repo-actions"><button class="g sm" data-repo-open="' + index + '">' + esc(t("manager_open")) + '</button>' +
-    '<button class="g sm" data-repo-quality="' + index + '">' + esc(t("manager_quality_quick")) + '</button>' + urlButton + '</div></article>';
+    '<button class="g sm" data-repo-quality="' + index + '">' + esc(t("manager_quality_quick")) + '</button>' +
+    (!isGithub ? '<button class="g sm" data-project-compress="' + index + '">' + esc(t("exchange_compress")) + '</button>' +
+      '<button class="g sm" data-project-compress-images="' + index + '">' + esc(t("exchange_compress_images")) + '</button>' +
+      '<button class="g sm" data-project-import="' + index + '">' + esc(t("exchange_import")) + '</button>' : '') +
+    urlButton + '</div></article>';
+}
+async function createExchangePackage(repo, withImages) {
+  const result = await api().create_project_package(repo.path, !!withImages);
+  if (!result || result.cancelled) return;
+  if (!result.ok) { toast(result.error || "Package creation failed."); return; }
+  const excluded = (result.excluded || []).map((item) => "• " + item.path + " — " + item.reason).join("\n");
+  alert(t("exchange_created") + "\n" + result.path + "\n" + t("exchange_size") + ": " +
+    result.size_before + " → " + result.size_after + " bytes (" + result.savings_percent + "% saved)" +
+    (excluded ? "\n\n" + t("exchange_excluded") + "\n" + excluded : ""));
+}
+function offerExchangeRollback(backupPath, repoPath) {
+  const panel = $("#exchangeRollbackPanel");
+  panel.innerHTML = '<div class="card exchange-rollback"><span>' + esc(t("exchange_rollback_available")) + ' <code dir="ltr">' + esc(backupPath) + '</code></span> ' +
+    '<button class="g sm" id="exchangeRollbackButton">' + esc(t("exchange_rollback_action")) + '</button></div>';
+  $("#exchangeRollbackButton").onclick = async () => {
+    if (!confirm(t("exchange_rollback_confirm"))) return;
+    const result = await api().rollback_project_package(backupPath, repoPath);
+    if (!result || !result.ok) { toast(result && result.error || "Rollback failed."); return; }
+    panel.innerHTML = '<div class="okbox">' + esc(t("exchange_rollback_done")) + '</div>';
+  };
+}
+async function importExchangePackage(repo) {
+  const preview = await api().choose_and_inspect_package(repo.path);
+  if (!preview || preview.cancelled) return;
+  if (!preview.ok) { toast(preview.error || "Package validation failed."); return; }
+  const changes = preview.changes || [];
+  const summary = changes.map((row) => row.status + "  " + row.path +
+    (row.action === "placeholder" ? " — " + (row.decision || "placeholder") : "")).join("\n");
+  const promptText = t("exchange_review") + "\n\n" + (summary || t("exchange_no_changes")) +
+    "\n\n" + t("exchange_apply_prompt");
+  if (!confirm(promptText)) return;
+  const imagesAvailable = preview.manifest && preview.manifest.package && preview.manifest.package.type === "with_images" &&
+    changes.some((row) => row.image && ["add", "update", "conflict"].includes(row.status));
+  const includeImages = imagesAvailable && confirm(t("exchange_images_prompt"));
+  const deletions = changes.filter((row) => row.action === "delete" && ["delete", "conflict"].includes(row.status)).map((row) => row.path);
+  const approvedDeletes = deletions.length && confirm(t("exchange_delete_prompt") + "\n" + deletions.join("\n")) ? deletions : [];
+  const conflicts = changes.filter((row) => row.status === "conflict" && (!row.image || includeImages)).map((row) => row.path);
+  const approvedConflicts = conflicts.length && confirm(t("exchange_conflict_prompt") + "\n" + conflicts.join("\n")) ? conflicts : [];
+  const applied = await api().apply_project_package(preview.package_path, repo.path, includeImages, approvedDeletes, approvedConflicts);
+  if (!applied || !applied.ok) { toast(applied && applied.error || "Import failed."); return; }
+  offerExchangeRollback(applied.backup, repo.path);
+  alert(t("exchange_applied") + "\n" + (applied.applied || []).join("\n") +
+    (applied.skipped_conflicts && applied.skipped_conflicts.length ? "\n\n" + t("exchange_conflicts_skipped") + "\n" + applied.skipped_conflicts.join("\n") : "") +
+    "\n\n" + t("exchange_rollback") + ": " + applied.backup + "\n" + t("exchange_git_status") + "\n" + (applied.git_status || ""));
 }
 function visibleRepoRows() {
   const query = $("#repoSearch") ? $("#repoSearch").value.trim().toLocaleLowerCase() : "";
@@ -601,6 +663,29 @@ function renderRepoList() {
   });
   $$("#repoList [data-repo-url]").forEach((button) => {
     button.onclick = () => api().open_url(managerRepos[Number(button.dataset.repoUrl)].url);
+  });
+  $$("#repoList [data-project-compress]").forEach((button) => {
+    button.onclick = () => createExchangePackage(managerRepos[Number(button.dataset.projectCompress)], false);
+  });
+  $$("#repoList [data-project-compress-images]").forEach((button) => {
+    button.onclick = () => createExchangePackage(managerRepos[Number(button.dataset.projectCompressImages)], true);
+  });
+  $$("#repoList [data-project-import]").forEach((button) => {
+    button.onclick = () => importExchangePackage(managerRepos[Number(button.dataset.projectImport)]);
+  });
+  $$("#repoList .repo-card").forEach((card) => {
+    card.oncontextmenu = (event) => {
+      const localButton = card.querySelector("[data-repo-open]");
+      if (!localButton) return;
+      event.preventDefault();
+      const index = Number(localButton.dataset.repoOpen), repo = managerRepos[index];
+      if (!repo || repo.source !== "local") return;
+      const choice = prompt(t("exchange_context_menu") + "\n1. " + t("manager_open") + "\n2. " +
+        t("exchange_compress") + "\n3. " + t("exchange_compress_images"), "1");
+      if (choice === "1") openManagedRepo(repo);
+      else if (choice === "2") createExchangePackage(repo, false);
+      else if (choice === "3") createExchangePackage(repo, true);
+    };
   });
   $$("#repoList [data-merge-select]").forEach((checkbox) => {
     checkbox.onchange = () => {
@@ -1068,3 +1153,5 @@ async function loadRepositories() {
   }
 }
 $("#loadRepos").onclick = loadRepositories;
+
+/* End developer signature: Yusuf Al-Hamzi (email not supplied) */

@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 """Detection rules for AI / bot traces in identities, commit messages, branch names and files."""
 import re
 
@@ -168,3 +169,4 @@ class PathMatcher:
 
     def pathspecs(self):
         return [":(glob)**/" + p.lstrip("/").rstrip("/") + ("/**" if p.endswith("/") else "") for p in self.patterns]
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

@@ -1,3 +1,4 @@
+/* Developer: Yusuf Al-Hamzi (email not supplied) */
 :root{--bg:#f4f6fb;--panel:#ffffff;--panel2:#f4f6fb;--line:#e4e8f1;--text:#1e2638;--mute:#68748a;--acc:#6254d9;--acc2:#786df0;
 --ok:#10866b;--warn:#ad760d;--bad:#cf4651;--r:16px;--shadow:0 12px 34px rgba(28,39,73,.07)}
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#3a4a78 #0b1020}
@@ -101,6 +102,7 @@ header h1.app-title{display:flex;align-items:center;gap:9px}
 .tag-file{display:none}.tag-note{margin:8px 0}.tag-feedback{margin-top:10px;white-space:pre-wrap}
 .repo-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
 @media(max-width:760px){.quality-list{grid-template-columns:1fr}.quality-summary{align-items:flex-start}.header-mark{width:30px;height:30px}}
+.exchange-spec-note{margin:0 0 16px;border-color:#e5e1fb;background:#f8f7ff;color:#5f5b88}.exchange-rollback{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.exchange-rollback code{font-size:11px;overflow-wrap:anywhere}
 
 /* Workspace refresh: calm light surfaces, clearer hierarchy and responsive management tools. */
 *{scrollbar-color:#c9d0df #f4f6fb}
@@ -245,3 +247,4 @@ label.f{color:#5f6b82;font-weight:600;margin-top:13px}
 }
 .repo-select-muted{font-size:10px;color:#929bad;white-space:nowrap}
 .merge-identity{gap:10px;margin-top:5px}
+/* End developer signature: Yusuf Al-Hamzi (email not supplied) */

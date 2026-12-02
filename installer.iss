@@ -1,5 +1,8 @@
+; Developer: Yusuf Al-Hamzi (email not supplied)
 #define MyAppName "Repo Migrator"
-#define MyAppVersion "2.4.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "2.4.0"
+#endif
 #define MyAppPublisher "Repo Migrator"
 #define MyAppExeName "RepoMigrator.exe"
 
@@ -59,3 +62,4 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram}"; Flags: pos
 
 [UninstallDelete]
 ; User settings and GitHub credentials are deliberately preserved on uninstall.
+; End developer signature: Yusuf Al-Hamzi (email not supplied)

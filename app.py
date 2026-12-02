@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 """Repo Migrator - desktop app (pywebview). Run:  python app.py"""
 import logging
 import os
@@ -12,7 +13,7 @@ from pathlib import Path
 import webview
 
 from core import __version__
-from core import analyzer, github_api as gh, patterns as P, repository_manager as rm
+from core import analyzer, github_api as gh, patterns as P, repository_manager as rm, project_exchange as exchange, php_dashboard, mother_panel
 from core.gitutil import (CANCEL, Cancelled, GitError, auth_args, clean_url, git_identity, git_version, log,
                           mask, rmtree, run_git)
 from core.pipeline import STEP_KEYS, Pipeline
@@ -90,7 +91,13 @@ class Api:
             "settings": load_settings(), "steps": STEP_KEYS, "ai_files": P.DEFAULT_AI_FILES,
             "reports": list_reports(), "app_dir": str(APP_DIR),
             "authenticated": bool(self._user), "auth_user": self._user, "auth_error": auth_error,
+            "php_dashboard": php_dashboard.integration_status(),
+            "mother_panel": mother_panel.integration_status(),
         }
+
+    def mother_panel_status(self):
+        """Report integration readiness without contacting an unconfigured parent service."""
+        return mother_panel.integration_status()
 
     def login(self, token):
         """Validate the token first, then store it in the OS credential vault."""
@@ -248,6 +255,65 @@ class Api:
         except Exception as exc:  # noqa
             return {"ok": False, "error": mask(str(exc)), "code": "unexpected"}
 
+    def create_project_package(self, repo_path, with_images=False):
+        try:
+            dialog = getattr(webview, "FileDialog", None)
+            mode = dialog.SAVE if dialog else webview.SAVE_DIALOG
+            default = Path(repo_path).name + ("-images" if with_images else "") + ".rmpatch"
+            result = self._s.window.create_file_dialog(mode, save_filename=default,
+                                                      file_types=("Repo Migrator package (*.rmpatch)", "All files (*.*)"))
+            if not result:
+                return {"ok": False, "cancelled": True}
+            output = result if isinstance(result, str) else result[0]
+            if not str(output).lower().endswith(".rmpatch"):
+                output = str(output) + ".rmpatch"
+            result = exchange.create_package(repo_path, output, with_images=bool(with_images))
+            return {"ok": True, "path": result["path"], "excluded": result["excluded"],
+                    "size_before": result["size_before"], "size_after": result["size_after"],
+                    "savings_percent": result["savings_percent"]}
+        except Exception as exc:
+            return {"ok": False, "error": mask(str(exc))}
+
+    def inspect_project_package(self, package_path, repo_path):
+        try:
+            return {"ok": True, **exchange.preview_import(package_path, repo_path)}
+        except Exception as exc:
+            return {"ok": False, "error": mask(str(exc))}
+
+    def choose_and_inspect_package(self, repo_path):
+        try:
+            dialog = getattr(webview, "FileDialog", None)
+            mode = dialog.OPEN if dialog else webview.OPEN_DIALOG
+            result = self._s.window.create_file_dialog(mode, allow_multiple=False,
+                    file_types=("Repo Migrator package (*.rmpatch)", "ZIP archive (*.zip)"))
+            if not result:
+                return {"ok": False, "cancelled": True}
+            package_path = result if isinstance(result, str) else result[0]
+            preview = exchange.preview_import(package_path, repo_path)
+            manifest = preview["manifest"]
+            return {"ok": True, "package_path": str(package_path), "changes": preview["changes"],
+                    "summary": preview["summary"],
+                    "manifest": {"format_version": manifest.get("format_version"), "project": manifest.get("project"),
+                                 "package": manifest.get("package")}}
+        except Exception as exc:
+            return {"ok": False, "error": mask(str(exc))}
+
+    def apply_project_package(self, package_path, repo_path, include_images=False, approved_deletes=None,
+                               approved_conflicts=None):
+        try:
+            result = exchange.apply_import(package_path, repo_path, include_images=bool(include_images),
+                                           approved_deletes=approved_deletes or [],
+                                           approved_conflicts=approved_conflicts or [])
+            return {"ok": True, **result}
+        except Exception as exc:
+            return {"ok": False, "error": mask(str(exc))}
+
+    def rollback_project_package(self, backup_path, repo_path):
+        try:
+            return {"ok": True, **exchange.rollback(backup_path, repo_path)}
+        except Exception as exc:
+            return {"ok": False, "error": mask(str(exc))}
+
     def local_commit_diff(self, path, sha, parent=None):
         try:
             return {"ok": True, **rm.commit_diff(path, sha, parent)}
@@ -381,3 +447,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

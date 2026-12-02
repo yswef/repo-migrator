@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 """Read-only analysis of a repository (works on a bare mirror clone)."""
 from collections import Counter
 from datetime import datetime, timezone
@@ -233,3 +234,4 @@ def scan(repo, user=None, patterns=None, progress=None):
         "ai_files": sorted(set(tip_files) | set(hist_files)),
         "merges": merges[:60],
     }
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

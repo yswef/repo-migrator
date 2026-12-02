@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 """Builds a messy repository: AI authors, co-authors, AI merge branches, AI files, dev branch."""
 import os, subprocess, sys, tempfile
 from pathlib import Path
@@ -52,3 +53,4 @@ def build(root):
 
 if __name__ == "__main__":
     print(build(sys.argv[1]))
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

@@ -1,0 +1,33 @@
+{
+  "name": "Repo Migrator",
+  "app_id": 14,
+  "type": "desktop",
+  "version": "2.4.0",
+  "description": "Windows desktop tool for local Git repository analysis, cleanup and rewriting, backups, migration, GitHub auditing, repository quality checks, tags/topics, and bilingual repository management.",
+  "developer": {
+    "name": "يوسف الحمزي",
+    "email": null,
+    "email_status": "missing; request from developer, do not infer"
+  },
+  "tags": ["git", "github", "repository-management", "migration", "desktop", "python", "windows"],
+  "search_terms": ["Repo Migrator", "Git repository migration", "GitHub repository manager", "Git cleanup", "Windows Git desktop"],
+  "icon": {
+    "application": "assets/repo-migrator.ico",
+    "ui": "ui/icon.svg",
+    "status": "provided"
+  },
+  "documentation": ["README.md", "CHANGELOG.md", "MOTHER_PANEL_HANDOFF.md"],
+  "mother_panel": {
+    "api_prefix": "/api/v1/",
+    "api_base_url": null,
+    "configuration_status": "missing; supplied by Mother Panel owner",
+    "online_login_required": true,
+    "sync_required": true,
+    "github_operations_mode": "central-server-only; not yet wired",
+    "sibling_apps": [],
+    "statistics": null,
+    "min_version": null,
+    "suggested_tag": "v2.5.0 (proposal only; not created)"
+  },
+  "installation_status": "not_installed; Mother Panel contract and Verify remain pending"
+}

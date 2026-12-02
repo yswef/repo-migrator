@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 """Secure GitHub token storage using the operating-system credential vault."""
 SERVICE_NAME = "RepoMigrator.GitHub"
 ACCOUNT_NAME = "github-token"
@@ -32,3 +33,4 @@ def delete_token():
         kr.delete_password(SERVICE_NAME, ACCOUNT_NAME)
     except kr.errors.PasswordDeleteError:
         pass
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

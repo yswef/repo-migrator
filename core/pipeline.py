@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 """End-to-end pipeline: source (local folder or remote URL) -> clean rewrite -> push -> verify."""
 import csv
 import json
@@ -523,3 +524,4 @@ class Pipeline:
         self.result.update({"report": str(jpath), "sha_map": str(mpath), "stats": st,
                             "branches": data["branches"], "identities": self.old_identities})
         log.info("Report written to %s", jpath)
+# End developer signature: Yusuf Al-Hamzi (email not supplied)

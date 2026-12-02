@@ -1,3 +1,4 @@
+# Developer: Yusuf Al-Hamzi (email not supplied)
 """Low-level git helpers: process runner, cancellation, secret masking, cat-file reader."""
 import base64
 import logging
@@ -277,3 +278,4 @@ class CatFile:
                 self.p.kill()
             except Exception:
                 pass
+# End developer signature: Yusuf Al-Hamzi (email not supplied)
