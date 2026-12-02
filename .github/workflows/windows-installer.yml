@@ -53,7 +53,12 @@ jobs:
 
       - name: Add Inno Setup compiler to PATH
         shell: pwsh
-        run: echo "$env:ProgramFiles(x86)\Inno Setup 6" >> $env:GITHUB_PATH
+        run: |
+          $innoPath = Join-Path -Path ${env:ProgramFiles(x86)} -ChildPath "Inno Setup 6"
+          if (-not (Test-Path (Join-Path $innoPath "ISCC.exe"))) {
+            throw "Inno Setup compiler was not found under: $innoPath"
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $innoPath
 
       - name: Build Windows EXE and Setup installer
         shell: cmd
