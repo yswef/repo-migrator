@@ -42,6 +42,9 @@ def files_for_delivery():
     output = []
     for rel in sorted(paths, key=_install_key):
         path = ROOT / rel
+        # The generated archive is tracked for delivery, but must never be packed into itself.
+        if rel == ZIP_PATH.name:
+            continue
         if not path.is_file() or any(part in excluded_names for part in Path(rel).parts):
             continue
         lower_name = path.name.lower()
